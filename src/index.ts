@@ -5,7 +5,7 @@ import { SCREEN_HEIGHT, SCREEN_WIDTH } from "./core/constants";
 import { AssetManager } from "./managers/AssetManager";
 import { loadBackground } from "./utils/uiUtils";
 
-(async () => {
+const main = async () => {
   const app = new Application();
 
   await app.init({
@@ -24,4 +24,9 @@ import { loadBackground } from "./utils/uiUtils";
   const soundManager = new SoundManager();
 
   new Game(app, soundManager, assetManager);
-})();
+};
+
+main().catch((error) => {
+  console.error("Failed to start the game", error);
+  document.body.textContent = "Failed to start the game. Please reload the page.";
+});

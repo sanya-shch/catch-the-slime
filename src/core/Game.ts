@@ -1,26 +1,40 @@
 import { type Application, Ticker } from "pixi.js";
-import { LevelManager } from "../managers/LevelManager";
+import {
+  type LevelConfig,
+  LevelManager,
+  parseLevel,
+} from "../managers/LevelManager";
 import { UIManager } from "../managers/UIManager";
 import type { AssetManager } from "../managers/AssetManager";
-import { BOOSTER_TIME, STAR_2_THRESHOLD, STAR_3_THRESHOLD } from "./constants";
-import { updateBodyBackground } from "../utils/uiUtils";
+import {
+  BOOSTER_TIME,
+  COLOR_CHANGE_INTERVAL,
+  MAX_LEVEL,
+  STAR_2_THRESHOLD,
+  STAR_3_THRESHOLD,
+  WRONG_CLICK_PENALTY,
+} from "./constants";
+import { resetBodyBackground, updateBodyBackground } from "../utils/uiUtils";
 import type { SoundManager } from "../managers/SoundManager";
 import type { Enemy } from "../entities/Enemy";
 import { type Color, GameMode } from "../types";
 
+type Phase = "menu" | "loading" | "playing" | "paused" | "ended";
+
 export class Game {
   private levelManager: LevelManager;
   private uiManager: UIManager;
+  private phase: Phase = "menu";
+  private tickerActive = false;
   private enemyKilledCount = 0;
   private totalEnemies = 0;
   private levelTimeLimit = 0;
-  private isPaused = false;
+  private totalTime = 0;
   private remainingTime = 0;
-  private lastUpdateTime = 0;
+  private elapsedTime = 0;
   private currentLevel = 1;
-  private maxLevel = 3;
   private boosterUsed = false;
-  private gameMode: GameMode = GameMode.hard;
+  private gameMode: GameMode = GameMode.normal;
   private gameColor: Color = "green";
   private colorTimer = 0;
 
@@ -42,107 +56,167 @@ export class Game {
       this.loadNextLevel,
       this.retryGame,
       this.useBooster,
-      this.soundManager.toggleMute
+      this.soundManager.toggleMute,
+      this.backToMenu
     );
+
+    // Browsers throttle/stop rendering in background tabs: pause instead of
+    // letting the player lose while they are away.
+    document.addEventListener("visibilitychange", this.onVisibilityChange);
   }
 
   private async startGame(levelNumber = this.currentLevel) {
+    if (this.phase === "loading") return;
+
+    const previousPhase = this.phase;
+    this.phase = "loading";
+
+    let levelData: LevelConfig;
+    try {
+      const response = await fetch(`assets/levels/level${levelNumber}.json`);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      levelData = parseLevel(await response.json());
+    } catch (error) {
+      console.error(`Failed to load level ${levelNumber}`, error);
+      this.phase = previousPhase;
+      this.uiManager.showError("Could not load the level. Please try again.");
+      return;
+    }
+
+    this.currentLevel = levelNumber;
+
+    this.levelManager.clearLevel();
+    this.uiManager.hideStartMenu();
+    this.uiManager.hideWinScreen();
+    this.uiManager.hideLoseScreen();
+
     this.enemyKilledCount = 0;
-
-    const response = await fetch(`assets/levels/level${levelNumber}.json`);
-    const levelData = await response.json();
-
     this.totalEnemies = levelData.enemies.length;
     this.levelTimeLimit = levelData.timeLimit;
-
+    this.totalTime = levelData.timeLimit;
     this.remainingTime = levelData.timeLimit;
-    this.lastUpdateTime = performance.now();
-
-    this.soundManager.playBg();
+    this.elapsedTime = 0;
+    this.boosterUsed = false;
+    this.colorTimer = 0;
 
     this.levelManager.loadLevel(levelData, this.gameMode);
 
+    this.soundManager.playBg();
+
+    this.uiManager.togglePauseText(false);
     this.uiManager.updateEnemyCounter(this.enemyKilledCount, this.totalEnemies);
-
-    this.boosterUsed = false;
-
+    this.updateProgressBar();
     this.uiManager.showGameUI(this.gameMode);
 
     if (this.gameMode === GameMode.hard) {
+      this.gameColor = this.pickColor(false) ?? this.gameColor;
       updateBodyBackground(this.gameColor);
+      this.updateColorChangeProgressBar();
     }
 
+    this.phase = "playing";
+    this.startTicker();
+  }
+
+  private startTicker() {
+    if (this.tickerActive) return;
+
     this.app.ticker.add(this.update);
+    this.tickerActive = true;
+  }
+
+  private stopTicker() {
+    if (!this.tickerActive) return;
+
+    this.app.ticker.remove(this.update);
+    this.tickerActive = false;
   }
 
   private onClickStartGame = (gameMode: GameMode) => {
     this.gameMode = gameMode;
+    this.currentLevel = 1;
 
-    this.startGame();
+    this.startGame(1);
   };
 
   private togglePause = () => {
-    this.isPaused = !this.isPaused;
-    this.uiManager.togglePauseText(this.isPaused);
-
-    if (this.isPaused) {
-      this.app.ticker.remove(this.update);
+    if (this.phase === "playing") {
+      this.phase = "paused";
       this.levelManager.deactivateEnemies();
-    } else {
-      this.lastUpdateTime = performance.now();
-      this.app.ticker.add(this.update);
+      this.soundManager.pauseBg();
+    } else if (this.phase === "paused") {
+      this.phase = "playing";
       this.levelManager.activateEnemies();
+      this.soundManager.playBg();
+    } else {
+      return;
+    }
+
+    this.uiManager.togglePauseText(this.phase === "paused");
+  };
+
+  private onVisibilityChange = () => {
+    if (document.hidden && this.phase === "playing") {
+      this.togglePause();
     }
   };
 
   private update = ({ deltaMS }: Ticker) => {
-    if (this.isPaused) return;
+    if (this.phase !== "playing") return;
+
+    // Time is driven by the ticker only, so it can never run while the game
+    // is paused or the tab is in the background.
+    const deltaSeconds = deltaMS / 1000;
+    this.elapsedTime += deltaSeconds;
+    this.remainingTime -= deltaSeconds;
 
     if (this.gameMode === GameMode.hard) {
       this.colorTimer += deltaMS;
 
-      this.updateColorChangeProgressBar();
-
-      if (this.colorTimer >= 3000) {
+      if (this.colorTimer >= COLOR_CHANGE_INTERVAL) {
         this.colorTimer = 0;
 
-        const existingColors = Array.from(
-          new Set(
-            this.levelManager
-              .getEnemies()
-              .reduce<Color[]>(
-                (acc, enemy) =>
-                  !enemy.getIsDead() ? [...acc, enemy.getColor()] : acc,
-                []
-              )
-          )
-        );
-
-        const newColor =
-          existingColors[Math.floor(Math.random() * existingColors.length)];
-        this.gameColor = newColor;
-
-        updateBodyBackground(newColor);
+        const newColor = this.pickColor(true);
+        if (newColor) {
+          this.gameColor = newColor;
+          updateBodyBackground(newColor);
+        }
       }
+
+      this.updateColorChangeProgressBar();
     }
-
-    const now = performance.now();
-    const deltaSeconds = (now - this.lastUpdateTime) / 1000;
-    this.lastUpdateTime = now;
-
-    this.remainingTime -= deltaSeconds;
 
     this.updateProgressBar();
 
     if (this.remainingTime <= 0) {
       this.remainingTime = 0;
-      this.app.ticker.remove(this.update);
       this.endGame(false);
       return;
     }
 
     this.levelManager.update(deltaMS);
   };
+
+  /** Picks a random color among the slimes that are still alive. */
+  private pickColor(excludeCurrent: boolean): Color | undefined {
+    const alive = Array.from(
+      new Set(
+        this.levelManager
+          .getEnemies()
+          .filter((enemy) => !enemy.getIsDead())
+          .map((enemy) => enemy.getColor())
+      )
+    );
+
+    const candidates = excludeCurrent
+      ? alive.filter((color) => color !== this.gameColor)
+      : alive;
+    const pool = candidates.length > 0 ? candidates : alive;
+
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
 
   private shouldKill = (enemy: Enemy) => {
     return (
@@ -151,10 +225,15 @@ export class Game {
   };
 
   private onWrongColorClick = () => {
-    this.remainingTime = Math.max(0, this.remainingTime - 5);
+    if (this.phase !== "playing") return;
+
+    this.remainingTime = Math.max(0, this.remainingTime - WRONG_CLICK_PENALTY);
+    this.updateProgressBar();
   };
 
   private onEnemyKilled = () => {
+    if (this.phase !== "playing") return;
+
     this.soundManager.playKill();
     this.enemyKilledCount++;
 
@@ -162,26 +241,27 @@ export class Game {
 
     if (this.enemyKilledCount >= this.totalEnemies) {
       this.endGame(true);
-
-      setTimeout(() => {
-        this.app.ticker.remove(this.update);
-      }, 1000);
     }
   };
 
   private endGame = (win: boolean) => {
+    // Guarantees exactly one outcome: a win and a loss can never both fire.
+    if (this.phase === "ended") return;
+    this.phase = "ended";
+
+    this.stopTicker();
     this.levelManager.deactivateEnemies();
     this.soundManager.stopBg();
 
     this.uiManager.hideGameUI(this.gameMode);
 
     if (win) {
-      const timeUsed = this.levelTimeLimit - this.remainingTime;
+      // Stars depend on real elapsed time, so the booster can't inflate them.
       let stars = 1;
-      if (timeUsed < this.levelTimeLimit * STAR_2_THRESHOLD) stars = 2;
-      if (timeUsed < this.levelTimeLimit * STAR_3_THRESHOLD) stars = 3;
+      if (this.elapsedTime < this.levelTimeLimit * STAR_2_THRESHOLD) stars = 2;
+      if (this.elapsedTime < this.levelTimeLimit * STAR_3_THRESHOLD) stars = 3;
 
-      this.uiManager.showWinScreen(stars);
+      this.uiManager.showWinScreen(stars, this.currentLevel >= MAX_LEVEL);
       this.soundManager.playWin();
     } else {
       this.uiManager.showLoseScreen();
@@ -190,40 +270,50 @@ export class Game {
   };
 
   private loadNextLevel = () => {
-    if (this.currentLevel < this.maxLevel) {
-      this.currentLevel++;
-    }
+    if (this.phase !== "ended" || this.currentLevel >= MAX_LEVEL) return;
 
-    this.levelManager.clearLevel();
-    this.uiManager.hideWinScreen();
-    this.startGame(this.currentLevel);
+    this.startGame(this.currentLevel + 1);
   };
 
   private retryGame = () => {
-    this.levelManager.clearLevel();
-    this.uiManager.hideLoseScreen();
+    if (this.phase !== "ended") return;
+
     this.startGame(this.currentLevel);
   };
 
-  private useBooster = () => {
-    if (this.boosterUsed) return;
+  private backToMenu = () => {
+    if (this.phase !== "ended") return;
+
+    this.stopTicker();
+    this.levelManager.clearLevel();
+    this.uiManager.hideWinScreen();
+    this.uiManager.hideLoseScreen();
+    resetBodyBackground();
+
+    this.currentLevel = 1;
+    this.phase = "menu";
+    this.uiManager.showStartMenu();
+  };
+
+  private useBooster = (): boolean => {
+    if (this.phase !== "playing" || this.boosterUsed) return false;
 
     this.boosterUsed = true;
+    this.totalTime += BOOSTER_TIME;
     this.remainingTime += BOOSTER_TIME;
-    if (this.remainingTime > this.levelTimeLimit) {
-      this.remainingTime = this.levelTimeLimit;
-    }
 
     this.updateProgressBar();
+
+    return true;
   };
 
   private updateProgressBar() {
-    const progress = this.remainingTime / this.levelTimeLimit;
+    const progress = this.remainingTime / this.totalTime;
     this.uiManager.updateTimeProgress(progress);
   }
 
   private updateColorChangeProgressBar() {
-    const progress = this.colorTimer / 3000;
+    const progress = this.colorTimer / COLOR_CHANGE_INTERVAL;
     this.uiManager.updateColorChangeProgress(progress, this.gameColor);
   }
 }

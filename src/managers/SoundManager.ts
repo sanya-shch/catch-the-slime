@@ -30,6 +30,10 @@ export class SoundManager {
     this.bgSound.stop();
   };
 
+  public pauseBg = () => {
+    this.bgSound.pause();
+  };
+
   public playKill = () => {
     this.killSound.play();
   };

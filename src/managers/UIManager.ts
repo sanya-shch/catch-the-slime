@@ -4,6 +4,8 @@ import { type Color, GameMode } from "../types";
 export class UIManager {
   private pauseButton: HTMLButtonElement;
   private winScreen: HTMLDivElement;
+  private winTitle: HTMLHeadingElement;
+  private winNextButton: HTMLButtonElement;
   private loseScreen: HTMLDivElement;
   private starContainer: HTMLDivElement;
   private timeBar: HTMLDivElement;
@@ -11,16 +13,20 @@ export class UIManager {
   private enemyCounter: HTMLDivElement;
   private boosterButton: HTMLButtonElement;
   private buttonsContainer: HTMLDivElement;
+  private startMenu: HTMLDivElement;
+  private errorToast: HTMLDivElement;
+  private errorTimeout?: number;
 
   constructor(
     onStart: (gameMode: GameMode) => void,
     onPauseToggle: () => void,
     onNextLevel: () => void,
     onRetryGame: () => void,
-    onBoosterClick: () => void,
-    toggleMute: () => boolean
+    onBoosterClick: () => boolean,
+    toggleMute: () => boolean,
+    onBackToMenu: () => void
   ) {
-    this.showStartMenu(onStart);
+    this.startMenu = this.createStartMenu(onStart);
 
     this.buttonsContainer = document.createElement("div");
     this.buttonsContainer.style.position = "absolute";
@@ -39,22 +45,25 @@ export class UIManager {
     this.timeBar = this.createTimeBar();
     this.colorChangeTimeBar = this.createColorChangeTimeBar();
     this.enemyCounter = this.createEnemyCounter();
+    this.errorToast = this.createErrorToast();
 
-    this.winScreen = this.createEndScreen(
-      "🏆 You Win!",
-      "➡️ Next Level",
-      onNextLevel
-    );
+    const win = this.createEndScreen("🏆 You Win!", [
+      { label: "➡️ Next Level", onClick: onNextLevel },
+      { label: "🏠 Main Menu", onClick: onBackToMenu },
+    ]);
+    this.winScreen = win.container;
+    this.winTitle = win.title;
+    this.winNextButton = win.buttons[0];
+
     this.starContainer = document.createElement("div");
     this.starContainer.style.fontSize = "36px";
     this.starContainer.style.marginBottom = "20px";
-    this.winScreen.insertBefore(this.starContainer, this.winScreen.children[1]);
+    this.winScreen.insertBefore(this.starContainer, this.winTitle.nextSibling);
 
-    this.loseScreen = this.createEndScreen(
-      "💀 You Lose",
-      "🔄 Retry",
-      onRetryGame
-    );
+    this.loseScreen = this.createEndScreen("💀 You Lose", [
+      { label: "🔄 Retry", onClick: onRetryGame },
+      { label: "🏠 Main Menu", onClick: onBackToMenu },
+    ]).container;
   }
 
   private createButton({
@@ -87,6 +96,7 @@ export class UIManager {
     Object.assign(button.style, baseButtonStyles, style);
 
     button.addEventListener("mouseover", () => {
+      if (button.disabled) return;
       button.style.background = "#f7f7f7";
       button.style.borderColor = "#000";
     });
@@ -101,7 +111,9 @@ export class UIManager {
     return button;
   }
 
-  private showStartMenu(onClick: (gameMode: GameMode) => void) {
+  private createStartMenu(
+    onClick: (gameMode: GameMode) => void
+  ): HTMLDivElement {
     const buttonsContainer = document.createElement("div");
     Object.assign(buttonsContainer.style, {
       position: "absolute",
@@ -119,10 +131,7 @@ export class UIManager {
       style: {
         padding: "20px 40px",
       },
-      onClick: () => {
-        buttonsContainer.remove();
-        onClick(GameMode.normal);
-      },
+      onClick: () => onClick(GameMode.normal),
     });
 
     const hardModeStartButton = this.createButton({
@@ -130,16 +139,23 @@ export class UIManager {
       style: {
         padding: "20px 40px",
       },
-      onClick: () => {
-        buttonsContainer.remove();
-        onClick(GameMode.hard);
-      },
+      onClick: () => onClick(GameMode.hard),
     });
 
     buttonsContainer.appendChild(startButton);
     buttonsContainer.appendChild(hardModeStartButton);
 
     document.body.appendChild(buttonsContainer);
+
+    return buttonsContainer;
+  }
+
+  public showStartMenu() {
+    this.startMenu.style.display = "flex";
+  }
+
+  public hideStartMenu() {
+    this.startMenu.style.display = "none";
   }
 
   private createMuteButton(onToggle: () => boolean) {
@@ -147,9 +163,11 @@ export class UIManager {
       label: "🔊",
       onClick: () => {
         const muted = onToggle();
-        muteButton.innerText = muted ? "🔇" : "🔊";
+        muteButton.textContent = muted ? "🔇" : "🔊";
+        muteButton.setAttribute("aria-label", muted ? "Unmute" : "Mute");
       },
     });
+    muteButton.setAttribute("aria-label", "Mute");
 
     this.buttonsContainer.appendChild(muteButton);
   }
@@ -172,14 +190,15 @@ export class UIManager {
     this.pauseButton.textContent = paused ? "▶️ Resume" : "⏸️ Pause";
   }
 
-  private createBoosterButton(onClick: () => void): HTMLButtonElement {
+  private createBoosterButton(onClick: () => boolean): HTMLButtonElement {
     const button = this.createButton({
       label: "⚡ +15s",
       style: {
         display: "none",
       },
       onClick: () => {
-        onClick();
+        if (!onClick()) return;
+
         this.boosterButton.disabled = true;
         this.boosterButton.style.opacity = "0.5";
       },
@@ -285,9 +304,12 @@ export class UIManager {
 
   private createEndScreen(
     title: string,
-    buttonText: string,
-    onClick: () => void
-  ): HTMLDivElement {
+    actions: { label: string; onClick: () => void }[]
+  ): {
+    container: HTMLDivElement;
+    title: HTMLHeadingElement;
+    buttons: HTMLButtonElement[];
+  } {
     const container = document.createElement("div");
 
     Object.assign(container.style, {
@@ -313,26 +335,73 @@ export class UIManager {
     titleElem.style.fontSize = "32px";
     titleElem.style.marginBottom = "40px";
 
-    const button = this.createButton({
-      label: buttonText,
-      style: {
-        padding: "10px 20px",
-        fontSize: "18px",
-        cursor: "pointer",
-        marginTop: "20px",
-      },
-      onClick,
+    container.appendChild(titleElem);
+
+    const buttons = actions.map(({ label, onClick }) => {
+      const button = this.createButton({
+        label,
+        style: {
+          display: "block",
+          width: "100%",
+          padding: "10px 20px",
+          fontSize: "18px",
+          cursor: "pointer",
+          marginTop: "12px",
+        },
+        onClick,
+      });
+      container.appendChild(button);
+
+      return button;
     });
 
-    container.appendChild(titleElem);
-    container.appendChild(button);
     document.body.appendChild(container);
 
-    return container;
+    return { container, title: titleElem, buttons };
   }
 
-  public showWinScreen(stars: number) {
-    this.starContainer.innerHTML = "⭐".repeat(stars) + "💥".repeat(3 - stars);
+  private createErrorToast(): HTMLDivElement {
+    const toast = document.createElement("div");
+    toast.setAttribute("role", "alert");
+
+    Object.assign(toast.style, {
+      position: "absolute",
+      bottom: "24px",
+      left: "50%",
+      transform: "translateX(-50%)",
+      color: "white",
+      fontFamily: "Arial",
+      zIndex: "200",
+      background: "#c0392bee",
+      fontSize: "16px",
+      lineHeight: "20px",
+      fontWeight: "600",
+      borderRadius: "8px",
+      padding: "10px 20px",
+      display: "none",
+    });
+
+    document.body.appendChild(toast);
+
+    return toast;
+  }
+
+  public showError(message: string) {
+    this.errorToast.textContent = message;
+    this.errorToast.style.display = "block";
+
+    window.clearTimeout(this.errorTimeout);
+    this.errorTimeout = window.setTimeout(() => {
+      this.errorToast.style.display = "none";
+    }, 4000);
+  }
+
+  public showWinScreen(stars: number, isLastLevel = false) {
+    this.starContainer.textContent = "⭐".repeat(stars) + "💥".repeat(3 - stars);
+    this.winTitle.textContent = isLastLevel
+      ? "🎉 You finished the game!"
+      : "🏆 You Win!";
+    this.winNextButton.style.display = isLastLevel ? "none" : "block";
     this.winScreen.style.display = "block";
   }
 

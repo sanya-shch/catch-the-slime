@@ -17,6 +17,47 @@ export interface LevelConfig {
   timeLimit: number;
 }
 
+const COLORS: readonly string[] = ["red", "green", "blue"];
+
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+
+/** Validates level JSON loaded from the network, so a broken file fails loudly. */
+export function parseLevel(data: unknown): LevelConfig {
+  if (typeof data !== "object" || data === null) {
+    throw new Error("Level data must be an object");
+  }
+
+  const { enemies, timeLimit } = data as Record<string, unknown>;
+
+  if (!isFiniteNumber(timeLimit) || timeLimit <= 0) {
+    throw new Error("Level timeLimit must be a positive number");
+  }
+  if (!Array.isArray(enemies) || enemies.length === 0) {
+    throw new Error("Level must contain at least one enemy");
+  }
+
+  return {
+    timeLimit,
+    enemies: enemies.map((raw, index) => {
+      const { x, y, speed, color } = (raw ?? {}) as Record<string, unknown>;
+
+      if (
+        !isFiniteNumber(x) ||
+        !isFiniteNumber(y) ||
+        !isFiniteNumber(speed) ||
+        speed <= 0 ||
+        typeof color !== "string" ||
+        !COLORS.includes(color)
+      ) {
+        throw new Error(`Invalid enemy config at index ${index}`);
+      }
+
+      return { x, y, speed, color: color as Color };
+    }),
+  };
+}
+
 export class LevelManager {
   private enemies: Enemy[] = [];
 
@@ -27,12 +68,14 @@ export class LevelManager {
     private onEnemyKilled: () => void,
     private onWrongColorClick?: () => void
   ) {
-    this.container = container;
-    this.assetManager = assetManager;
-    this.onEnemyKilled = onEnemyKilled;
+    // Needed for zIndex (depth sorting by Y) to have any effect.
+    this.container.sortableChildren = true;
   }
 
   loadLevel = (levelData: LevelConfig, gameMode: GameMode): void => {
+    // Never keep enemies from a previous level, even if the caller forgot to clear.
+    this.clearLevel();
+
     const enemyAssets = new EnemyAssets(
       this.assetManager.getIdleTextures(),
       this.assetManager.getDeadTextures()

@@ -1,8 +1,15 @@
 # 🎮 Catch the Slime
 
-**"Catch the Slime"** is a fun, fast-paced arcade game where your goal is to catch all the bouncing slimes before time runs out!
+**"Catch the Slime"** is a fast-paced arcade game: catch all the bouncing slimes before time runs out!
 Built with **TypeScript**, **PixiJS**, and **Howler.js**.
-Includes multiple levels, time boosters, sound effects, and a star-based rating system.
+
+## ✨ Features
+
+- 3 levels, time booster (+15 s, once per level) and a 1–3 star rating based on how fast you finish
+- **Hard Mode**: only slimes of the highlighted color count, and the color keeps changing; a wrong click costs 5 seconds
+- Pause (also happens automatically when the tab is hidden), sound effects and mute
+- Responsive layout: the arena scales to any window size, works with touch
+- English and Ukrainian interface (picked from the browser language, or force it with `?lang=uk` / `?lang=en`)
 
 ## 🚀 Project Setup
 
@@ -15,6 +22,12 @@ npm install
 ```bash
 # Development mode
 npm run start
+
+# Type-check without building
+npm run typecheck
+
+# Production build (output in dist/)
+npm run build
 ```
 
 ## 📁 File Structure
@@ -22,39 +35,19 @@ npm run start
 ```bash
  ├── 📁public/
  │   ├── 📁assets/
- │   │   ├── 📁levels/
- │   │   │   ├── level1.json
- │   │   │   ├── level2.json
- │   │   │   └── level3.json
- │   │   ├── 📁sounds/
- │   │   │   ├── bg.mp3
- │   │   │   ├── kill.mp3
- │   │   │   ├── win.mp3
- │   │   │   └── lose.mp3
+ │   │   ├── 📁levels/        # level1.json ... level3.json
+ │   │   ├── 📁sounds/        # bg, kill, win, lose
  │   │   ├── background.jpg
- │   │   ├── Dead.json
- │   │   ├── Dead.png
- │   │   ├── Idle.json
- │   │   └── Idle.png
+ │   │   ├── style.css        # all UI styles and the color theme
+ │   │   └── *.png / *.json   # slime sprite sheets (Idle / Dead, Red / Blue variants)
  │   └── index.html
  ├── 📁src/
- │   ├── 📁core/
- │   │   ├── Game.ts
- │   │   └── constants.ts
- │   ├── 📁entities/
- │   │   ├── Enemy.ts
- │   │   ├── EnemyAssets.ts
- │   │   └── EnemyBehavior.ts
- │   ├── 📁managers/
- │   │   ├── AssetManager.ts
- │   │   ├── LevelManager.ts
- │   │   ├── SoundManager.ts
- │   │   └── UIManager.ts
+ │   ├── 📁core/              # Game (state machine) and constants
+ │   ├── 📁entities/          # Enemy, EnemyAssets, EnemyBehavior
+ │   ├── 📁managers/          # AssetManager, LevelManager, SoundManager, UIManager
  │   ├── 📁types/
- │   │   └── index.ts
- │   ├── 📁utils/
- │   │   ├── colorUtils.ts
- │   │   └── uiUtils.ts
+ │   ├── 📁utils/             # icons, layout (scaling), uiUtils
+ │   ├── i18n.ts              # UI strings (en / uk)
  │   └── index.ts
  ├── .gitignore
  ├── package.json
@@ -66,8 +59,8 @@ npm run start
 
 ## 📸 Screenshots
 
-![Main](/assets/MainScreenshot.png)
-![Game](/assets/GameScreenshot.png)
-![Won](/assets/WonScreenshot.png)
-![Lose](/assets/LoseScreenshot.png)
-![HardMode](/assets/HardModeScreenshot.png)
+![Main](assets/MainScreenshot.png)
+![Game](assets/GameScreenshot.png)
+![Won](assets/WonScreenshot.png)
+![Lose](assets/LoseScreenshot.png)
+![HardMode](assets/HardModeScreenshot.png)

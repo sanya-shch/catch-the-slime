@@ -17,6 +17,7 @@ import {
 import { resetBodyBackground, updateBodyBackground } from "../utils/uiUtils";
 import type { SoundManager } from "../managers/SoundManager";
 import type { Enemy } from "../entities/Enemy";
+import { t } from "../i18n";
 import { type Color, GameMode } from "../types";
 
 type Phase = "menu" | "loading" | "playing" | "paused" | "ended";
@@ -40,6 +41,7 @@ export class Game {
 
   constructor(
     private app: Application,
+    root: HTMLElement,
     private soundManager: SoundManager,
     assetManager: AssetManager
   ) {
@@ -51,6 +53,7 @@ export class Game {
       this.onWrongColorClick
     );
     this.uiManager = new UIManager(
+      root,
       this.onClickStartGame,
       this.togglePause,
       this.loadNextLevel,
@@ -81,7 +84,7 @@ export class Game {
     } catch (error) {
       console.error(`Failed to load level ${levelNumber}`, error);
       this.phase = previousPhase;
-      this.uiManager.showError("Could not load the level. Please try again.");
+      this.uiManager.showError(t("loadError"));
       return;
     }
 

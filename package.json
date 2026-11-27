@@ -1,10 +1,13 @@
 {
-  "name": "game",
+  "name": "catch-the-slime",
   "version": "1.0.0",
+  "private": true,
+  "description": "A fast-paced arcade game: catch every slime before time runs out.",
   "homepage": "https://sanya-shch.github.io/catch-the-slime",
   "scripts": {
     "start": "webpack serve --mode development --open",
     "build": "cross-env NODE_ENV=production webpack --mode production",
+    "typecheck": "tsc --noEmit",
     "predeploy": "npm run build",
     "deploy": "gh-pages -d dist"
   },

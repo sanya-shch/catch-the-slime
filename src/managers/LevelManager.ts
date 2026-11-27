@@ -48,7 +48,7 @@ export function parseLevel(data: unknown): LevelConfig {
         !isFiniteNumber(speed) ||
         speed <= 0 ||
         typeof color !== "string" ||
-        !COLORS.includes(color)
+        COLORS.indexOf(color) === -1
       ) {
         throw new Error(`Invalid enemy config at index ${index}`);
       }

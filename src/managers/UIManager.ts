@@ -1,23 +1,57 @@
-import { STAR_2_THRESHOLD, STAR_3_THRESHOLD } from "../core/constants";
+import {
+  BOOSTER_TIME,
+  STAR_2_THRESHOLD,
+  STAR_3_THRESHOLD,
+} from "../core/constants";
+import { t } from "../i18n";
 import { type Color, GameMode } from "../types";
+import { createIcon, type IconName } from "../utils/icons";
 
+interface ButtonOptions {
+  label?: string;
+  icon?: IconName;
+  className?: string;
+  ariaLabel?: string;
+  onClick: () => void;
+}
+
+function createElement<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  parent?: HTMLElement
+): HTMLElementTagNameMap[K] {
+  const element = document.createElement(tag);
+  element.className = className;
+  parent?.appendChild(element);
+
+  return element;
+}
+
+/**
+ * Builds and updates the DOM interface that sits on top of the canvas.
+ * All of the look lives in public/assets/style.css; this class only creates
+ * elements, toggles `hidden` and sets a few state attributes.
+ */
 export class UIManager {
-  private pauseButton: HTMLButtonElement;
-  private winScreen: HTMLDivElement;
-  private winTitle: HTMLHeadingElement;
-  private winNextButton: HTMLButtonElement;
-  private loseScreen: HTMLDivElement;
-  private starContainer: HTMLDivElement;
-  private timeBar: HTMLDivElement;
-  private colorChangeTimeBar: HTMLDivElement;
-  private enemyCounter: HTMLDivElement;
-  private boosterButton: HTMLButtonElement;
-  private buttonsContainer: HTMLDivElement;
   private startMenu: HTMLDivElement;
-  private errorToast: HTMLDivElement;
-  private errorTimeout?: number;
+  private muteButton: HTMLButtonElement;
+  private pauseButton: HTMLButtonElement;
+  private boosterButton: HTMLButtonElement;
+  private timeBar: HTMLDivElement;
+  private colorBar: HTMLDivElement;
+  private enemyCounter: HTMLDivElement;
+  private winOverlay: HTMLDivElement;
+  private winTitle: HTMLHeadingElement;
+  private starsContainer: HTMLDivElement;
+  private winNextButton: HTMLButtonElement;
+  private winMenuButton: HTMLButtonElement;
+  private loseOverlay: HTMLDivElement;
+  private loseRetryButton: HTMLButtonElement;
+  private toast: HTMLDivElement;
+  private toastTimeout?: number;
 
   constructor(
+    root: HTMLElement,
     onStart: (gameMode: GameMode) => void,
     onPauseToggle: () => void,
     onNextLevel: () => void,
@@ -26,430 +60,301 @@ export class UIManager {
     toggleMute: () => boolean,
     onBackToMenu: () => void
   ) {
-    this.startMenu = this.createStartMenu(onStart);
+    const hud = createElement("div", "hud", root);
 
-    this.buttonsContainer = document.createElement("div");
-    this.buttonsContainer.style.position = "absolute";
-    this.buttonsContainer.style.top = "14px";
-    this.buttonsContainer.style.right = "10px";
-    this.buttonsContainer.style.display = "flex";
-    this.buttonsContainer.style.flexDirection = "column";
-    this.buttonsContainer.style.alignItems = "end";
-    this.buttonsContainer.style.rowGap = "4px";
-    document.body.appendChild(this.buttonsContainer);
+    this.timeBar = createElement("div", "bar bar--time", hud);
+    this.colorBar = createElement("div", "bar bar--color", hud);
+    this.enemyCounter = createElement("div", "counter", hud);
+    this.enemyCounter.setAttribute("role", "status");
+    this.timeBar.hidden = true;
+    this.colorBar.hidden = true;
+    this.enemyCounter.hidden = true;
 
-    this.createMuteButton(toggleMute);
-    this.pauseButton = this.createPauseButton(onPauseToggle);
-    this.boosterButton = this.createBoosterButton(onBoosterClick);
+    const toolbar = createElement("div", "toolbar", hud);
+    this.muteButton = this.createMuteButton(toggleMute);
+    this.pauseButton = this.createButton({
+      icon: "pause",
+      label: t("pause"),
+      onClick: onPauseToggle,
+    });
+    this.boosterButton = this.createButton({
+      icon: "bolt",
+      label: t("booster", { seconds: BOOSTER_TIME }),
+      onClick: () => {
+        if (onBoosterClick()) {
+          this.boosterButton.disabled = true;
+        }
+      },
+    });
+    toolbar.append(this.muteButton, this.pauseButton, this.boosterButton);
+    this.pauseButton.hidden = true;
+    this.boosterButton.hidden = true;
 
-    this.timeBar = this.createTimeBar();
-    this.colorChangeTimeBar = this.createColorChangeTimeBar();
-    this.enemyCounter = this.createEnemyCounter();
-    this.errorToast = this.createErrorToast();
+    this.startMenu = this.createStartMenu(root, onStart);
 
-    const win = this.createEndScreen("🏆 You Win!", [
-      { label: "➡️ Next Level", onClick: onNextLevel },
-      { label: "🏠 Main Menu", onClick: onBackToMenu },
+    const win = this.createEndScreen(root, "win", [
+      {
+        icon: "next",
+        label: t("nextLevel"),
+        className: "btn--primary",
+        onClick: onNextLevel,
+      },
+      { icon: "home", label: t("mainMenu"), onClick: onBackToMenu },
     ]);
-    this.winScreen = win.container;
+    this.winOverlay = win.overlay;
     this.winTitle = win.title;
     this.winNextButton = win.buttons[0];
+    this.winMenuButton = win.buttons[1];
 
-    this.starContainer = document.createElement("div");
-    this.starContainer.style.fontSize = "36px";
-    this.starContainer.style.marginBottom = "20px";
-    this.winScreen.insertBefore(this.starContainer, this.winTitle.nextSibling);
+    this.starsContainer = createElement("div", "stars");
+    this.starsContainer.setAttribute("aria-hidden", "true");
+    win.title.after(this.starsContainer);
 
-    this.loseScreen = this.createEndScreen("💀 You Lose", [
-      { label: "🔄 Retry", onClick: onRetryGame },
-      { label: "🏠 Main Menu", onClick: onBackToMenu },
-    ]).container;
+    const lose = this.createEndScreen(root, "lose", [
+      {
+        icon: "retry",
+        label: t("retry"),
+        className: "btn--danger",
+        onClick: onRetryGame,
+      },
+      { icon: "home", label: t("mainMenu"), onClick: onBackToMenu },
+    ]);
+    this.loseOverlay = lose.overlay;
+    this.loseRetryButton = lose.buttons[0];
+
+    this.toast = createElement("div", "toast", root);
+    this.toast.setAttribute("role", "alert");
+    this.toast.hidden = true;
   }
 
   private createButton({
     label,
-    style,
+    icon,
+    className = "",
+    ariaLabel,
     onClick,
-  }: {
-    label: string;
-    style?: Partial<CSSStyleDeclaration>;
-    onClick: () => void;
-  }): HTMLButtonElement {
-    const button = document.createElement("button");
-    button.textContent = label;
-
-    const baseButtonStyles = {
-      outline: "none",
-      cursor: "pointer",
-      fontSize: "16px",
-      lineHeight: "20px",
-      fontWeight: "600",
-      borderRadius: "8px",
-      padding: "13px 23px",
-      border: "1px solid #222",
-      transition: "box-shadow 0.2s ease 0s, transform 0.1s ease 0s",
-      background: "#fff",
-      color: "#222",
-      zIndex: "100",
-    };
-
-    Object.assign(button.style, baseButtonStyles, style);
-
-    button.addEventListener("mouseover", () => {
-      if (button.disabled) return;
-      button.style.background = "#f7f7f7";
-      button.style.borderColor = "#000";
-    });
-
-    button.addEventListener("mouseout", () => {
-      button.style.background = "#fff";
-      button.style.borderColor = "#222";
-    });
-
+  }: ButtonOptions): HTMLButtonElement {
+    const button = createElement("button", `btn ${className}`.trim());
+    button.type = "button";
+    if (ariaLabel) button.setAttribute("aria-label", ariaLabel);
     button.addEventListener("click", onClick);
 
+    this.setButtonContent(button, icon, label);
+
     return button;
+  }
+
+  private setButtonContent(
+    button: HTMLButtonElement,
+    icon?: IconName,
+    label?: string
+  ) {
+    const children: Node[] = [];
+    if (icon) children.push(createIcon(icon));
+    if (label) {
+      const text = createElement("span", "btn__label");
+      text.textContent = label;
+      children.push(text);
+    }
+
+    button.replaceChildren(...children);
   }
 
   private createStartMenu(
-    onClick: (gameMode: GameMode) => void
+    root: HTMLElement,
+    onStart: (gameMode: GameMode) => void
   ): HTMLDivElement {
-    const buttonsContainer = document.createElement("div");
-    Object.assign(buttonsContainer.style, {
-      position: "absolute",
-      top: "50%",
-      left: "50%",
-      transform: "translate(-50%, -50%)",
-      display: "flex",
-      flexDirection: "column",
-      alignItems: "end",
-      rowGap: "4px",
-    });
+    const overlay = createElement("div", "overlay", root);
+    const panel = createElement("div", "panel", overlay);
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-labelledby", "menu-title");
 
-    const startButton = this.createButton({
-      label: "🎮 Start Game",
-      style: {
-        padding: "20px 40px",
-      },
-      onClick: () => onClick(GameMode.normal),
-    });
+    const title = createElement("h1", "menu-title", panel);
+    title.id = "menu-title";
+    title.append(createIcon("slime"), t("pageTitle"));
 
-    const hardModeStartButton = this.createButton({
-      label: "👿 Hard Mode",
-      style: {
-        padding: "20px 40px",
-      },
-      onClick: () => onClick(GameMode.hard),
-    });
+    const tagline = createElement("p", "menu-tagline", panel);
+    tagline.textContent = t("tagline");
 
-    buttonsContainer.appendChild(startButton);
-    buttonsContainer.appendChild(hardModeStartButton);
+    const modes = createElement("div", "menu-modes", panel);
 
-    document.body.appendChild(buttonsContainer);
+    const addMode = (
+      mode: GameMode,
+      label: string,
+      hint: string,
+      className: string
+    ) => {
+      const wrapper = createElement("div", "mode", modes);
+      wrapper.appendChild(
+        this.createButton({
+          label,
+          className: `btn--lg ${className}`,
+          onClick: () => onStart(mode),
+        })
+      );
+      const hintElement = createElement("span", "mode__hint", wrapper);
+      hintElement.textContent = hint;
+    };
 
-    return buttonsContainer;
-  }
+    addMode(
+      GameMode.normal,
+      t("startGame"),
+      t("startGameHint"),
+      "btn--primary"
+    );
+    addMode(GameMode.hard, t("hardMode"), t("hardModeHint"), "btn--danger");
 
-  public showStartMenu() {
-    this.startMenu.style.display = "flex";
-  }
-
-  public hideStartMenu() {
-    this.startMenu.style.display = "none";
-  }
-
-  private createMuteButton(onToggle: () => boolean) {
-    const muteButton = this.createButton({
-      label: "🔊",
-      onClick: () => {
-        const muted = onToggle();
-        muteButton.textContent = muted ? "🔇" : "🔊";
-        muteButton.setAttribute("aria-label", muted ? "Unmute" : "Mute");
-      },
-    });
-    muteButton.setAttribute("aria-label", "Mute");
-
-    this.buttonsContainer.appendChild(muteButton);
-  }
-
-  private createPauseButton(onClick: () => void): HTMLButtonElement {
-    const button = this.createButton({
-      label: "⏸️ Pause",
-      style: {
-        display: "none",
-      },
-      onClick,
-    });
-
-    this.buttonsContainer.appendChild(button);
-
-    return button;
-  }
-
-  togglePauseText(paused: boolean) {
-    this.pauseButton.textContent = paused ? "▶️ Resume" : "⏸️ Pause";
-  }
-
-  private createBoosterButton(onClick: () => boolean): HTMLButtonElement {
-    const button = this.createButton({
-      label: "⚡ +15s",
-      style: {
-        display: "none",
-      },
-      onClick: () => {
-        if (!onClick()) return;
-
-        this.boosterButton.disabled = true;
-        this.boosterButton.style.opacity = "0.5";
-      },
-    });
-
-    this.buttonsContainer.appendChild(button);
-
-    return button;
-  }
-
-  private createTimeBar(): HTMLDivElement {
-    const bar = document.createElement("div");
-
-    Object.assign(bar.style, {
-      position: "absolute",
-      top: "0",
-      left: "0",
-      height: "10px",
-      width: "100%",
-      background: "#0f0",
-      transition: "width 0.1s linear",
-      display: "none",
-    });
-
-    document.body.appendChild(bar);
-
-    return bar;
-  }
-
-  public updateTimeProgress(progress: number) {
-    const clamped = Math.max(0, Math.min(1, progress));
-    this.timeBar.style.width = `${clamped * 100}%`;
-
-    if (clamped > STAR_2_THRESHOLD) {
-      this.timeBar.style.background = "#28CC75";
-    } else if (clamped > STAR_3_THRESHOLD) {
-      this.timeBar.style.background = "#FEEE7D";
-    } else {
-      this.timeBar.style.background = "#FF6768";
-    }
-  }
-
-  private createColorChangeTimeBar() {
-    const bar = document.createElement("div");
-
-    Object.assign(bar.style, {
-      position: "absolute",
-      bottom: "0",
-      left: "0",
-      height: "10px",
-      width: "100%",
-      background: "#28CC75",
-      transition: "width 0.1s linear",
-      display: "none",
-    });
-
-    document.body.appendChild(bar);
-
-    return bar;
-  }
-
-  public updateColorChangeProgress(progress: number, gameColor: Color) {
-    const clamped = Math.max(0, Math.min(1, progress));
-    this.colorChangeTimeBar.style.width = `${clamped * 100}%`;
-
-    if (gameColor === "green") {
-      this.colorChangeTimeBar.style.background = "#28CC75";
-    } else if (gameColor === "blue") {
-      this.colorChangeTimeBar.style.background = "#298EEA";
-    } else {
-      this.colorChangeTimeBar.style.background = "#FF6768";
-    }
-  }
-
-  private createEnemyCounter(): HTMLDivElement {
-    const counter = document.createElement("div");
-
-    Object.assign(counter.style, {
-      position: "absolute",
-      top: "14px",
-      left: "50%",
-      transform: "translateX(-50%)",
-      color: "white",
-      fontFamily: "Arial",
-      zIndex: "100",
-      background: "#000a",
-      fontSize: "16px",
-      lineHeight: "20px",
-      fontWeight: "600",
-      borderRadius: "8px",
-      padding: "5px 23px",
-      display: "none",
-    });
-
-    document.body.appendChild(counter);
-
-    return counter;
-  }
-
-  public updateEnemyCounter(killed: number, total: number) {
-    this.enemyCounter.textContent = `Enemies: ${killed} / ${total}`;
+    return overlay;
   }
 
   private createEndScreen(
-    title: string,
-    actions: { label: string; onClick: () => void }[]
-  ): {
-    container: HTMLDivElement;
-    title: HTMLHeadingElement;
-    buttons: HTMLButtonElement[];
-  } {
-    const container = document.createElement("div");
+    root: HTMLElement,
+    kind: "win" | "lose",
+    actions: Omit<ButtonOptions, "ariaLabel">[]
+  ) {
+    const overlay = createElement("div", "overlay", root);
+    overlay.hidden = true;
 
-    Object.assign(container.style, {
-      position: "absolute",
-      top: "50%",
-      left: "50%",
-      transform: "translate(-50%, -50%)",
-      background: "#000a",
-      padding: "40px",
-      color: "white",
-      textAlign: "center",
-      borderRadius: "20px",
-      display: "none",
-      zIndex: "100",
-      fontFamily: "Arial",
-      fontSize: "16px",
-      lineHeight: "20px",
-      fontWeight: "600",
-    });
+    const panel = createElement("div", "panel", overlay);
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-labelledby", `${kind}-title`);
 
-    const titleElem = document.createElement("h2");
-    titleElem.textContent = title;
-    titleElem.style.fontSize = "32px";
-    titleElem.style.marginBottom = "40px";
+    const title = createElement("h2", "panel__title", panel);
+    title.id = `${kind}-title`;
+    title.textContent = t(kind);
 
-    container.appendChild(titleElem);
-
-    const buttons = actions.map(({ label, onClick }) => {
-      const button = this.createButton({
-        label,
-        style: {
-          display: "block",
-          width: "100%",
-          padding: "10px 20px",
-          fontSize: "18px",
-          cursor: "pointer",
-          marginTop: "12px",
-        },
-        onClick,
-      });
-      container.appendChild(button);
+    const actionsContainer = createElement("div", "actions", panel);
+    const buttons = actions.map((action) => {
+      const button = this.createButton(action);
+      actionsContainer.appendChild(button);
 
       return button;
     });
 
-    document.body.appendChild(container);
-
-    return { container, title: titleElem, buttons };
+    return { overlay, title, buttons };
   }
 
-  private createErrorToast(): HTMLDivElement {
-    const toast = document.createElement("div");
-    toast.setAttribute("role", "alert");
+  private createMuteButton(onToggle: () => boolean): HTMLButtonElement {
+    const button = this.createButton({
+      icon: "volumeOn",
+      ariaLabel: t("mute"),
+      className: "btn--icon",
+      onClick: () => {
+        const muted = onToggle();
 
-    Object.assign(toast.style, {
-      position: "absolute",
-      bottom: "24px",
-      left: "50%",
-      transform: "translateX(-50%)",
-      color: "white",
-      fontFamily: "Arial",
-      zIndex: "200",
-      background: "#c0392bee",
-      fontSize: "16px",
-      lineHeight: "20px",
-      fontWeight: "600",
-      borderRadius: "8px",
-      padding: "10px 20px",
-      display: "none",
+        this.setButtonContent(button, muted ? "volumeOff" : "volumeOn");
+        button.setAttribute("aria-label", muted ? t("unmute") : t("mute"));
+        button.setAttribute("aria-pressed", String(muted));
+      },
     });
+    button.setAttribute("aria-pressed", "false");
 
-    document.body.appendChild(toast);
-
-    return toast;
+    return button;
   }
 
-  public showError(message: string) {
-    this.errorToast.textContent = message;
-    this.errorToast.style.display = "block";
+  // ----- Start menu -----
 
-    window.clearTimeout(this.errorTimeout);
-    this.errorTimeout = window.setTimeout(() => {
-      this.errorToast.style.display = "none";
-    }, 4000);
+  public showStartMenu() {
+    this.startMenu.hidden = false;
+    this.startMenu.querySelector<HTMLElement>(".btn")?.focus();
   }
+
+  public hideStartMenu() {
+    this.startMenu.hidden = true;
+  }
+
+  // ----- In-game HUD -----
+
+  public showGameUI(gameMode: GameMode) {
+    this.timeBar.hidden = false;
+    this.enemyCounter.hidden = false;
+    this.pauseButton.hidden = false;
+    this.boosterButton.hidden = false;
+    this.boosterButton.disabled = false;
+    this.colorBar.hidden = gameMode !== GameMode.hard;
+  }
+
+  public hideGameUI(_gameMode?: GameMode) {
+    this.timeBar.hidden = true;
+    this.colorBar.hidden = true;
+    this.enemyCounter.hidden = true;
+    this.pauseButton.hidden = true;
+    this.boosterButton.hidden = true;
+  }
+
+  public updateEnemyCounter(killed: number, total: number) {
+    this.enemyCounter.textContent = t("slimes", { killed, total });
+  }
+
+  public updateTimeProgress(progress: number) {
+    const value = Math.min(Math.max(progress, 0), 1);
+
+    this.timeBar.style.width = `${value * 100}%`;
+    this.timeBar.dataset.level =
+      value > STAR_2_THRESHOLD
+        ? "high"
+        : value > STAR_3_THRESHOLD
+        ? "mid"
+        : "low";
+  }
+
+  public updateColorChangeProgress(progress: number, color: Color) {
+    const value = Math.min(Math.max(progress, 0), 1);
+
+    this.colorBar.style.width = `${value * 100}%`;
+    this.colorBar.dataset.color = color;
+  }
+
+  public togglePauseText(isPaused: boolean) {
+    this.setButtonContent(
+      this.pauseButton,
+      isPaused ? "play" : "pause",
+      isPaused ? t("resume") : t("pause")
+    );
+  }
+
+  // ----- End screens -----
 
   public showWinScreen(stars: number, isLastLevel = false) {
-    this.starContainer.textContent = "⭐".repeat(stars) + "💥".repeat(3 - stars);
-    this.winTitle.textContent = isLastLevel
-      ? "🎉 You finished the game!"
-      : "🏆 You Win!";
-    this.winNextButton.style.display = isLastLevel ? "none" : "block";
-    this.winScreen.style.display = "block";
-  }
+    this.starsContainer.replaceChildren(
+      ...[0, 1, 2].map((index) => {
+        const star = createIcon(
+          "star",
+          index < stars ? "star star--on" : "star"
+        );
+        return star;
+      })
+    );
 
-  public showLoseScreen() {
-    this.loseScreen.style.display = "block";
+    this.winTitle.textContent = isLastLevel ? t("winFinal") : t("win");
+    this.winNextButton.hidden = isLastLevel;
+    this.winOverlay.hidden = false;
+
+    (isLastLevel ? this.winMenuButton : this.winNextButton).focus();
   }
 
   public hideWinScreen() {
-    this.winScreen.style.display = "none";
+    this.winOverlay.hidden = true;
+  }
+
+  public showLoseScreen() {
+    this.loseOverlay.hidden = false;
+    this.loseRetryButton.focus();
   }
 
   public hideLoseScreen() {
-    this.loseScreen.style.display = "none";
+    this.loseOverlay.hidden = true;
   }
 
-  public showGameUI(gameMode: GameMode) {
-    this.pauseButton.style.display = "block";
+  // ----- Errors -----
 
-    this.boosterButton.disabled = false;
-    Object.assign(this.boosterButton.style, {
-      display: "block",
-      opacity: "1",
-    });
+  public showError(message: string) {
+    this.toast.textContent = message;
+    this.toast.hidden = false;
 
-    this.timeBar.style.display = "block";
-
-    this.enemyCounter.style.display = "block";
-
-    if (gameMode === GameMode.hard) {
-      this.colorChangeTimeBar.style.display = "block";
-    }
-  }
-
-  public hideGameUI(gameMode: GameMode) {
-    this.pauseButton.style.display = "none";
-
-    this.boosterButton.disabled = false;
-    Object.assign(this.boosterButton.style, {
-      display: "none",
-      opacity: "1",
-    });
-
-    this.timeBar.style.display = "none";
-
-    this.enemyCounter.style.display = "none";
-
-    if (gameMode === GameMode.hard) {
-      this.colorChangeTimeBar.style.display = "none";
-    }
+    window.clearTimeout(this.toastTimeout);
+    this.toastTimeout = window.setTimeout(() => {
+      this.toast.hidden = true;
+    }, 4000);
   }
 }

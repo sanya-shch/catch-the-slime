@@ -1,11 +1,20 @@
 import { Howl, Howler } from "howler";
+import { getSettings, saveSettings } from "../storage";
+import { toneDataUri } from "../utils/synth";
+
+const synth = (options: Parameters<typeof toneDataUri>[0]) =>
+  new Howl({ src: [toneDataUri(options)], format: ["wav"] });
 
 export class SoundManager {
   private bgSound: Howl;
   private killSound: Howl;
   private winSound: Howl;
   private loseSound: Howl;
-  private isMuted = false;
+  private wrongSound: Howl;
+  private hitSound: Howl;
+  private tickSound: Howl;
+  private muted: boolean;
+  private volume: number;
 
   constructor() {
     this.bgSound = new Howl({
@@ -16,6 +25,17 @@ export class SoundManager {
     this.killSound = new Howl({ src: ["assets/sounds/kill.mp3"] });
     this.winSound = new Howl({ src: ["assets/sounds/win.mp3"] });
     this.loseSound = new Howl({ src: ["assets/sounds/lose.mp3"] });
+
+    this.wrongSound = synth({ from: 240, to: 110, durationMs: 220, wave: "square", volume: 0.3 });
+    this.hitSound = synth({ from: 520, to: 260, durationMs: 110, wave: "saw", volume: 0.3 });
+    this.tickSound = synth({ from: 900, to: 900, durationMs: 70, wave: "sine", volume: 0.35 });
+
+    // Restore what the player chose last time.
+    const settings = getSettings();
+    this.muted = settings.muted;
+    this.volume = settings.volume;
+    Howler.mute(this.muted);
+    Howler.volume(this.volume);
   }
 
   public playBg = () => {
@@ -46,9 +66,33 @@ export class SoundManager {
     this.loseSound.play();
   };
 
-  public toggleMute = () => {
-    this.isMuted = !this.isMuted;
-    Howler.mute(this.isMuted);
-    return this.isMuted;
+  public playWrong = () => {
+    this.wrongSound.play();
   };
+
+  public playHit = () => {
+    this.hitSound.play();
+  };
+
+  public playTick = () => {
+    this.tickSound.play();
+  };
+
+  public toggleMute = () => {
+    this.muted = !this.muted;
+    Howler.mute(this.muted);
+    saveSettings({ muted: this.muted });
+
+    return this.muted;
+  };
+
+  public setVolume = (volume: number) => {
+    this.volume = Math.min(Math.max(volume, 0), 1);
+    Howler.volume(this.volume);
+    saveSettings({ volume: this.volume });
+  };
+
+  public isMuted = () => this.muted;
+
+  public getVolume = () => this.volume;
 }

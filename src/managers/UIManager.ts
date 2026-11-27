@@ -7,6 +7,32 @@ import { t } from "../i18n";
 import { type Color, GameMode } from "../types";
 import { createIcon, type IconName } from "../utils/icons";
 
+export interface UIHandlers {
+  onSelectMode: (gameMode: GameMode) => void;
+  onPickLevel: (level: number) => void;
+  onBackToStart: () => void;
+  onPauseToggle: () => void;
+  onNextLevel: () => void;
+  onRetryGame: () => void;
+  onBoosterClick: () => boolean;
+  onToggleMute: () => boolean;
+  onVolumeChange: (volume: number) => void;
+  onBackToLevels: () => void;
+}
+
+export interface LevelCard {
+  level: number;
+  unlocked: boolean;
+  stars: number;
+  bestTime?: number;
+}
+
+export interface WinResult {
+  time: number;
+  best: number;
+  isRecord: boolean;
+}
+
 interface ButtonOptions {
   label?: string;
   icon?: IconName;
@@ -33,7 +59,13 @@ function createElement<K extends keyof HTMLElementTagNameMap>(
  * elements, toggles `hidden` and sets a few state attributes.
  */
 export class UIManager {
+  private root: HTMLElement;
   private startMenu: HTMLDivElement;
+  private levelSelect: HTMLDivElement;
+  private levelSelectMode: HTMLParagraphElement;
+  private levelGrid: HTMLDivElement;
+  private flash: HTMLDivElement;
+  private winStats: HTMLParagraphElement;
   private muteButton: HTMLButtonElement;
   private pauseButton: HTMLButtonElement;
   private boosterButton: HTMLButtonElement;
@@ -52,14 +84,10 @@ export class UIManager {
 
   constructor(
     root: HTMLElement,
-    onStart: (gameMode: GameMode) => void,
-    onPauseToggle: () => void,
-    onNextLevel: () => void,
-    onRetryGame: () => void,
-    onBoosterClick: () => boolean,
-    toggleMute: () => boolean,
-    onBackToMenu: () => void
+    handlers: UIHandlers,
+    initialAudio: { muted: boolean; volume: number }
   ) {
+    this.root = root;
     const hud = createElement("div", "hud", root);
 
     this.timeBar = createElement("div", "bar bar--time", hud);
@@ -71,35 +99,63 @@ export class UIManager {
     this.enemyCounter.hidden = true;
 
     const toolbar = createElement("div", "toolbar", hud);
-    this.muteButton = this.createMuteButton(toggleMute);
+    const audioRow = createElement("div", "audio", toolbar);
+    audioRow.append(
+      this.createVolumeSlider(initialAudio.volume, handlers.onVolumeChange)
+    );
+    this.muteButton = this.createMuteButton(
+      handlers.onToggleMute,
+      initialAudio.muted
+    );
+    audioRow.append(this.muteButton);
+
     this.pauseButton = this.createButton({
       icon: "pause",
       label: t("pause"),
-      onClick: onPauseToggle,
+      onClick: handlers.onPauseToggle,
     });
     this.boosterButton = this.createButton({
       icon: "bolt",
       label: t("booster", { seconds: BOOSTER_TIME }),
       onClick: () => {
-        if (onBoosterClick()) {
+        if (handlers.onBoosterClick()) {
           this.boosterButton.disabled = true;
         }
       },
     });
-    toolbar.append(this.muteButton, this.pauseButton, this.boosterButton);
+    toolbar.append(this.pauseButton, this.boosterButton);
     this.pauseButton.hidden = true;
     this.boosterButton.hidden = true;
 
-    this.startMenu = this.createStartMenu(root, onStart);
+    // Red vignette that flashes on a wrong click.
+    this.flash = createElement("div", "flash", root);
+    this.flash.addEventListener("animationend", () => {
+      this.flash.classList.remove("flash--on");
+      root.classList.remove("game--shake");
+    });
+
+    this.startMenu = this.createStartMenu(
+      root,
+      handlers.onSelectMode
+    );
+
+    const levels = this.createLevelSelect(
+      root,
+      handlers.onPickLevel,
+      handlers.onBackToStart
+    );
+    this.levelSelect = levels.overlay;
+    this.levelSelectMode = levels.mode;
+    this.levelGrid = levels.grid;
 
     const win = this.createEndScreen(root, "win", [
       {
         icon: "next",
         label: t("nextLevel"),
         className: "btn--primary",
-        onClick: onNextLevel,
+        onClick: handlers.onNextLevel,
       },
-      { icon: "home", label: t("mainMenu"), onClick: onBackToMenu },
+      { icon: "home", label: t("levels"), onClick: handlers.onBackToLevels },
     ]);
     this.winOverlay = win.overlay;
     this.winTitle = win.title;
@@ -108,16 +164,17 @@ export class UIManager {
 
     this.starsContainer = createElement("div", "stars");
     this.starsContainer.setAttribute("aria-hidden", "true");
-    win.title.after(this.starsContainer);
+    this.winStats = createElement("p", "stats");
+    win.title.after(this.starsContainer, this.winStats);
 
     const lose = this.createEndScreen(root, "lose", [
       {
         icon: "retry",
         label: t("retry"),
         className: "btn--danger",
-        onClick: onRetryGame,
+        onClick: handlers.onRetryGame,
       },
-      { icon: "home", label: t("mainMenu"), onClick: onBackToMenu },
+      { icon: "home", label: t("levels"), onClick: handlers.onBackToLevels },
     ]);
     this.loseOverlay = lose.overlay;
     this.loseRetryButton = lose.buttons[0];
@@ -125,6 +182,11 @@ export class UIManager {
     this.toast = createElement("div", "toast", root);
     this.toast.setAttribute("role", "alert");
     this.toast.hidden = true;
+
+    // Layout-independent shortcut (works with the Ukrainian layout too).
+    document.addEventListener("keydown", (event) => {
+      if (event.code === "KeyM" && !event.repeat) this.muteButton.click();
+    });
   }
 
   private createButton({
@@ -234,22 +296,40 @@ export class UIManager {
     return { overlay, title, buttons };
   }
 
-  private createMuteButton(onToggle: () => boolean): HTMLButtonElement {
-    const button = this.createButton({
-      icon: "volumeOn",
-      ariaLabel: t("mute"),
-      className: "btn--icon",
-      onClick: () => {
-        const muted = onToggle();
+  private createMuteButton(
+    onToggle: () => boolean,
+    initialMuted: boolean
+  ): HTMLButtonElement {
+    const render = (muted: boolean) => {
+      this.setButtonContent(button, muted ? "volumeOff" : "volumeOn");
+      button.setAttribute("aria-label", muted ? t("unmute") : t("mute"));
+      button.setAttribute("aria-pressed", String(muted));
+    };
 
-        this.setButtonContent(button, muted ? "volumeOff" : "volumeOn");
-        button.setAttribute("aria-label", muted ? t("unmute") : t("mute"));
-        button.setAttribute("aria-pressed", String(muted));
-      },
+    const button = this.createButton({
+      icon: initialMuted ? "volumeOff" : "volumeOn",
+      className: "btn--icon",
+      onClick: () => render(onToggle()),
     });
-    button.setAttribute("aria-pressed", "false");
+    render(initialMuted);
 
     return button;
+  }
+
+  private createVolumeSlider(
+    initialVolume: number,
+    onChange: (volume: number) => void
+  ): HTMLInputElement {
+    const slider = createElement("input", "volume");
+    slider.type = "range";
+    slider.min = "0";
+    slider.max = "1";
+    slider.step = "0.05";
+    slider.value = String(initialVolume);
+    slider.setAttribute("aria-label", t("volume"));
+    slider.addEventListener("input", () => onChange(Number(slider.value)));
+
+    return slider;
   }
 
   // ----- Start menu -----
@@ -261,6 +341,88 @@ export class UIManager {
 
   public hideStartMenu() {
     this.startMenu.hidden = true;
+  }
+
+  // ----- Level select -----
+
+  private createLevelSelect(
+    root: HTMLElement,
+    onPick: (level: number) => void,
+    onBack: () => void
+  ) {
+    const overlay = createElement("div", "overlay", root);
+    overlay.hidden = true;
+
+    const panel = createElement("div", "panel", overlay);
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-labelledby", "levels-title");
+
+    const title = createElement("h2", "panel__title", panel);
+    title.id = "levels-title";
+    title.textContent = t("selectLevel");
+
+    const mode = createElement("p", "panel__subtitle", panel);
+    const grid = createElement("div", "levels", panel);
+    this.onPickLevel = onPick;
+
+    const actions = createElement("div", "actions", panel);
+    actions.appendChild(
+      this.createButton({ icon: "back", label: t("back"), onClick: onBack })
+    );
+
+    return { overlay, mode, grid };
+  }
+
+  private onPickLevel: (level: number) => void = () => {};
+
+  public showLevelSelect(gameMode: GameMode, cards: LevelCard[]) {
+    this.levelSelectMode.textContent =
+      gameMode === GameMode.hard ? t("hardMode") : t("modeNormal");
+    this.levelSelectMode.dataset.mode = gameMode;
+
+    this.levelGrid.replaceChildren(
+      ...cards.map((card) => {
+        const button = createElement("button", "level-card");
+        button.type = "button";
+        button.disabled = !card.unlocked;
+        button.setAttribute(
+          "aria-label",
+          card.unlocked
+            ? t("level", { n: card.level })
+            : `${t("level", { n: card.level })} (${t("locked")})`
+        );
+        button.addEventListener("click", () => this.onPickLevel(card.level));
+
+        const number = createElement("span", "level-card__number", button);
+        if (card.unlocked) {
+          number.textContent = String(card.level);
+        } else {
+          number.appendChild(createIcon("lock"));
+        }
+
+        const stars = createElement("span", "level-card__stars", button);
+        for (let i = 0; i < 3; i++) {
+          stars.appendChild(
+            createIcon("star", i < card.stars ? "star star--on" : "star")
+          );
+        }
+
+        const time = createElement("span", "level-card__time", button);
+        time.textContent =
+          card.bestTime !== undefined
+            ? t("seconds", { n: card.bestTime.toFixed(1) })
+            : "";
+
+        return button;
+      })
+    );
+
+    this.levelSelect.hidden = false;
+    this.levelGrid.querySelector<HTMLElement>(".level-card:not(:disabled)")?.focus();
+  }
+
+  public hideLevelSelect() {
+    this.levelSelect.hidden = true;
   }
 
   // ----- In-game HUD -----
@@ -305,6 +467,23 @@ export class UIManager {
     this.colorBar.dataset.color = color;
   }
 
+  /** Pulses the color bar shortly before the Hard Mode color changes. */
+  public setColorWarning(on: boolean) {
+    this.colorBar.classList.toggle("bar--warn", on);
+  }
+
+  /** Shakes the arena and flashes it red (wrong click). */
+  public flashWrongClick() {
+    this.flash.classList.remove("flash--on");
+    this.root.classList.remove("game--shake");
+
+    // Force a reflow so the CSS animations restart on rapid repeated clicks.
+    void this.flash.offsetWidth;
+
+    this.flash.classList.add("flash--on");
+    this.root.classList.add("game--shake");
+  }
+
   public togglePauseText(isPaused: boolean) {
     this.setButtonContent(
       this.pauseButton,
@@ -315,7 +494,11 @@ export class UIManager {
 
   // ----- End screens -----
 
-  public showWinScreen(stars: number, isLastLevel = false) {
+  public showWinScreen(
+    stars: number,
+    isLastLevel: boolean,
+    result: WinResult
+  ) {
     this.starsContainer.replaceChildren(
       ...[0, 1, 2].map((index) => {
         const star = createIcon(
@@ -327,6 +510,13 @@ export class UIManager {
     );
 
     this.winTitle.textContent = isLastLevel ? t("winFinal") : t("win");
+    this.winStats.textContent = [
+      t("time", { seconds: result.time.toFixed(1) }),
+      result.isRecord
+        ? t("newRecord")
+        : t("best", { seconds: result.best.toFixed(1) }),
+    ].join(" · ");
+    this.winStats.classList.toggle("stats--record", result.isRecord);
     this.winNextButton.hidden = isLastLevel;
     this.winOverlay.hidden = false;
 

@@ -3,13 +3,14 @@ import { Enemy } from "../entities/Enemy";
 import { EnemyAssets } from "../entities/EnemyAssets";
 import { EnemyBehavior } from "../entities/EnemyBehavior";
 import { AssetManager } from "./AssetManager";
-import { Color, GameMode } from "../types";
+import { Color, EnemyType, GameMode } from "../types";
 
 export interface EnemyConfig {
   x: number;
   y: number;
   speed: number;
   color: Color;
+  type: EnemyType;
 }
 
 export interface LevelConfig {
@@ -18,6 +19,7 @@ export interface LevelConfig {
 }
 
 const COLORS: readonly string[] = ["red", "green", "blue"];
+const TYPES: readonly string[] = ["normal", "tough"];
 
 const isFiniteNumber = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
@@ -40,7 +42,8 @@ export function parseLevel(data: unknown): LevelConfig {
   return {
     timeLimit,
     enemies: enemies.map((raw, index) => {
-      const { x, y, speed, color } = (raw ?? {}) as Record<string, unknown>;
+      const { x, y, speed, color, type = "normal" } = (raw ??
+        {}) as Record<string, unknown>;
 
       if (
         !isFiniteNumber(x) ||
@@ -48,12 +51,14 @@ export function parseLevel(data: unknown): LevelConfig {
         !isFiniteNumber(speed) ||
         speed <= 0 ||
         typeof color !== "string" ||
-        COLORS.indexOf(color) === -1
+        COLORS.indexOf(color) === -1 ||
+        typeof type !== "string" ||
+        TYPES.indexOf(type) === -1
       ) {
         throw new Error(`Invalid enemy config at index ${index}`);
       }
 
-      return { x, y, speed, color: color as Color };
+      return { x, y, speed, color: color as Color, type: type as EnemyType };
     }),
   };
 }
@@ -65,8 +70,9 @@ export class LevelManager {
     private container: Container,
     private assetManager: AssetManager,
     private shouldKill: (enemy: Enemy) => boolean,
-    private onEnemyKilled: () => void,
-    private onWrongColorClick?: () => void
+    private onEnemyKilled: (enemy: Enemy) => void,
+    private onWrongColorClick?: (enemy: Enemy) => void,
+    private onEnemyHit?: (enemy: Enemy) => void
   ) {
     // Needed for zIndex (depth sorting by Y) to have any effect.
     this.container.sortableChildren = true;
@@ -85,7 +91,8 @@ export class LevelManager {
       const enemyBehavior = new EnemyBehavior(
         this.shouldKill,
         this.onEnemyKilled,
-        this.onWrongColorClick
+        this.onWrongColorClick,
+        this.onEnemyHit
       );
 
       const enemy = new Enemy(
@@ -94,6 +101,7 @@ export class LevelManager {
         config.y,
         gameMode === GameMode.normal ? "green" : config.color,
         config.speed,
+        config.type,
         enemyBehavior
       );
 

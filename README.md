@@ -5,11 +5,25 @@ Built with **TypeScript**, **PixiJS**, and **Howler.js**.
 
 ## ✨ Features
 
-- 3 levels, time booster (+15 s, once per level) and a 1–3 star rating based on how fast you finish
-- **Hard Mode**: only slimes of the highlighted color count, and the color keeps changing; a wrong click costs 5 seconds
-- Pause (also happens automatically when the tab is hidden), sound effects and mute
+- 5 levels with a level-select screen; progress, stars and best times are saved in the browser (a level opens after you beat the previous one)
+- 1–3 star rating based on how fast you finish, and a +15 s time booster (once per level)
+- **Hard Mode**: only slimes of the highlighted color count; the color keeps changing (a warning pulse and a tick sound come just before it does)
+- **Tough slimes** (the big ones) need two hits: after the first they shrink and speed up
+- **Combos**: hit slimes in quick succession and every 3rd hit gives +1 s
+- A wrong click costs 5 s and shakes and flashes the arena
+- Particles and floating texts for hits, combos and penalties
+- Pause (also automatic when the tab is hidden), volume slider and mute; the settings are remembered
 - Responsive layout: the arena scales to any window size, works with touch
 - English and Ukrainian interface (picked from the browser language, or force it with `?lang=uk` / `?lang=en`)
+
+### Keyboard
+
+| Key | Action |
+| --- | --- |
+| `P` / `Esc` | Pause / resume |
+| `M` | Mute / unmute |
+
+The keys work on any keyboard layout.
 
 ## 🚀 Project Setup
 
@@ -35,7 +49,7 @@ npm run build
 ```bash
  ├── 📁public/
  │   ├── 📁assets/
- │   │   ├── 📁levels/        # level1.json ... level3.json
+ │   │   ├── 📁levels/        # level1.json ... level5.json
  │   │   ├── 📁sounds/        # bg, kill, win, lose
  │   │   ├── background.jpg
  │   │   ├── style.css        # all UI styles and the color theme
@@ -43,11 +57,13 @@ npm run build
  │   └── index.html
  ├── 📁src/
  │   ├── 📁core/              # Game (state machine) and constants
+ │   ├── 📁effects/           # particles and floating texts
  │   ├── 📁entities/          # Enemy, EnemyAssets, EnemyBehavior
  │   ├── 📁managers/          # AssetManager, LevelManager, SoundManager, UIManager
  │   ├── 📁types/
- │   ├── 📁utils/             # icons, layout (scaling), uiUtils
+ │   ├── 📁utils/             # icons, layout (scaling), synth (sound effects), uiUtils
  │   ├── i18n.ts              # UI strings (en / uk)
+ │   ├── storage.ts           # saved progress and settings (validated localStorage)
  │   └── index.ts
  ├── .gitignore
  ├── package.json

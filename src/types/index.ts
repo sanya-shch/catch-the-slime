@@ -4,3 +4,5 @@ export enum GameMode {
 }
 
 export type Color = "red" | "green" | "blue";
+
+export type EnemyType = "normal" | "tough";

@@ -1,0 +1,14 @@
+{
+  "enemies": [
+    { "x": 100, "y": 150, "speed": 0.28, "color": "red" },
+    { "x": 300, "y": 100, "speed": 0.3, "color": "green" },
+    { "x": 520, "y": 140, "speed": 0.3, "color": "blue" },
+    { "x": 180, "y": 330, "speed": 0.3, "color": "green", "type": "tough" },
+    { "x": 420, "y": 260, "speed": 0.32, "color": "blue" },
+    { "x": 600, "y": 330, "speed": 0.3, "color": "red" },
+    { "x": 90, "y": 470, "speed": 0.32, "color": "blue", "type": "tough" },
+    { "x": 330, "y": 450, "speed": 0.3, "color": "red" },
+    { "x": 560, "y": 470, "speed": 0.35, "color": "green" }
+  ],
+  "timeLimit": 55
+}

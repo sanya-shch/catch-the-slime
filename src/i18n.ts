@@ -1,6 +1,9 @@
 const en = {
   pageTitle: "Catch the Slime",
   tagline: "Catch every slime before time runs out!",
+  eyebrow: "Ready. Set. Squish.",
+  perkStars: "Collect stars",
+  perkRecords: "Beat records",
   startGame: "Start Game",
   startGameHint: "Click all the slimes.",
   hardMode: "Hard Mode",
@@ -13,12 +16,24 @@ const en = {
   slimes: "Slimes: {killed} / {total}",
   win: "You Win!",
   winFinal: "You finished the game!",
-  lose: "You Lose",
+  lose: "Time's up!",
+  loseHint: "Try again!",
   nextLevel: "Next Level",
   retry: "Retry",
   levels: "Levels",
   back: "Back",
   selectLevel: "Select level",
+  levelsEyebrow: "Your adventure",
+  levelsHint: "Catch every slime, earn stars and unlock the next challenge.",
+  levelName1: "First Jump",
+  levelName2: "Sticky Dash",
+  levelName3: "Bubble Boom",
+  levelName4: "Quick Wave",
+  levelName5: "Royal Finale",
+  levelDone: "Done",
+  levelNew: "New level",
+  lockedHint: "Beat level {n} first",
+  again: "Again",
   modeNormal: "Normal mode",
   level: "Level {n}",
   locked: "Locked",
@@ -39,6 +54,9 @@ export type MessageKey = keyof typeof en;
 const uk: Record<MessageKey, string> = {
   pageTitle: "Злови слайма",
   tagline: "Спіймай усіх слаймів, поки не вийшов час!",
+  eyebrow: "На старт. Увага. Хлюп!",
+  perkStars: "Збирай зірки",
+  perkRecords: "Бий рекорди",
   startGame: "Грати",
   startGameHint: "Клікайте по всіх слаймах.",
   hardMode: "Складний режим",
@@ -51,12 +69,24 @@ const uk: Record<MessageKey, string> = {
   slimes: "Слайми: {killed} / {total}",
   win: "Перемога!",
   winFinal: "Ви пройшли гру!",
-  lose: "Поразка",
+  lose: "Час вийшов!",
+  loseHint: "Спробуй ще раз!",
   nextLevel: "Наступний рівень",
   retry: "Ще раз",
   levels: "Рівні",
   back: "Назад",
-  selectLevel: "Оберіть рівень",
+  selectLevel: "Обери рівень",
+  levelsEyebrow: "Твоя пригода",
+  levelsHint: "Злови всіх слаймів, зароби зірки й відкрий наступні випробування.",
+  levelName1: "Перший стрибок",
+  levelName2: "Липкий ривок",
+  levelName3: "Бульбашковий бум",
+  levelName4: "Швидка хвиля",
+  levelName5: "Королівський фінал",
+  levelDone: "Готово",
+  levelNew: "Новий рівень",
+  lockedHint: "Спершу пройди рівень {n}",
+  again: "Знову",
   modeNormal: "Звичайний режим",
   level: "Рівень {n}",
   locked: "Закрито",
@@ -73,6 +103,13 @@ const uk: Record<MessageKey, string> = {
 };
 
 export type Lang = "en" | "uk";
+
+/** The name of a level, or "Level N" for a level without a name. */
+export function levelName(n: number): string {
+  const key = `levelName${n}`;
+
+  return key in en ? t(key as MessageKey) : t("level", { n });
+}
 
 export const messages: Record<Lang, Record<MessageKey, string>> = { en, uk };
 

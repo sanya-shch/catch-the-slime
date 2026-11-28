@@ -357,6 +357,158 @@ body {
   filter: drop-shadow(0 0 8px rgba(255, 210, 63, 0.6));
 }
 
+/* ---------- Slimes in the interface (same sprites as the game) ---------- */
+.slime-sprite {
+  --s: 3;
+  --fx: 2; /* frame position in slimes.png */
+  --fy: 2;
+  display: block;
+  flex: none;
+  width: calc(52px * var(--s));
+  height: calc(32px * var(--s));
+  background: url("./slimes.png") no-repeat;
+  background-size: calc(596px * var(--s)) calc(104px * var(--s));
+  background-position: calc(var(--fx) * var(--s) * -1px)
+    calc(var(--fy) * var(--s) * -1px);
+  image-rendering: pixelated;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.45));
+}
+.slime-sprite--red {
+  --fy: 36;
+}
+.slime-sprite--blue {
+  --fy: 70;
+}
+.slime-sprite--dead {
+  --fx: 434;
+}
+.slime-sprite--bob {
+  animation: bob 1.6s ease-in-out infinite;
+}
+
+@keyframes bob {
+  50% {
+    transform: translateY(-6px) scale(1.03, 0.97);
+  }
+}
+
+/* ---------- Start menu ---------- */
+.panel--menu {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 420px;
+  padding: 28px 36px 24px;
+}
+
+.menu-eyebrow {
+  margin: 14px 0 6px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--yellow);
+}
+.overlay--levels .menu-eyebrow {
+  margin-top: 0;
+  color: var(--green);
+}
+
+.panel--menu .menu-title {
+  font-size: 40px;
+}
+.panel--menu .menu-modes,
+.panel--menu .mode,
+.panel--menu .btn--lg {
+  width: 100%;
+}
+
+.menu-perks {
+  display: flex;
+  gap: 22px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.menu-perk {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.menu-perk--star .icon {
+  fill: var(--yellow);
+}
+.menu-perk--clock .icon {
+  fill: var(--blue);
+}
+
+/* ---------- End screens ---------- */
+.panel--win,
+.panel--lose {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 380px;
+}
+.panel--win .panel__title {
+  margin-bottom: 4px;
+  color: var(--green);
+  text-transform: uppercase;
+}
+.panel--lose .panel__title {
+  margin-bottom: 4px;
+  color: var(--red);
+  text-transform: uppercase;
+}
+.panel--win .slime-sprite,
+.panel--lose .slime-sprite {
+  margin-bottom: 14px;
+}
+.panel__level {
+  margin: 0 0 14px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.panel--win .star--on {
+  animation: star-pop 0.4s ease backwards;
+}
+.panel--win .star--on:nth-child(2) {
+  animation-delay: 0.12s;
+}
+.panel--win .star--on:nth-child(3) {
+  animation-delay: 0.24s;
+}
+
+@keyframes star-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3) rotate(-30deg);
+  }
+}
+
+.panel--win .actions,
+.panel--lose .actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-self: stretch;
+}
+.panel--win .btn--primary,
+.panel--lose .btn--danger {
+  grid-column: 1 / -1;
+  padding: 14px 18px;
+  font-size: 17px;
+  text-transform: uppercase;
+}
+.panel--lose .actions .btn:nth-child(2) {
+  grid-column: 1 / -1;
+}
+
 /* ---------- Toast ---------- */
 .toast {
   position: absolute;
@@ -395,33 +547,64 @@ body {
 
 /* ---------- Level select ---------- */
 .panel__subtitle {
-  margin: -14px 0 22px;
-  font-size: 14px;
-  font-weight: 700;
+  display: inline-block;
+  margin: 0 0 10px;
+  padding: 4px 14px;
+  font-size: 13px;
+  font-weight: 800;
   letter-spacing: 0.5px;
   text-transform: uppercase;
   color: var(--green);
+  background: var(--surface);
+  border-radius: 999px;
 }
 .panel__subtitle[data-mode="hard"] {
   color: var(--red);
 }
 
+.panel__hint {
+  margin: 0 0 26px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* The level screen is a page, not a dialog: no panel box, Back in the corner. */
+.panel--bare {
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.panel--bare .panel__title {
+  margin-bottom: 8px;
+}
+.overlay--levels {
+  background: rgba(6, 8, 20, 0.4);
+}
+.overlay--levels .actions {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+}
+
 .levels {
   display: grid;
-  grid-template-columns: repeat(5, 92px);
+  grid-template-columns: repeat(5, 128px);
   gap: 12px;
-  margin: 0 0 24px;
 }
 
 .level-card {
+  position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  height: 108px;
-  padding: 12px 6px 8px;
+  align-items: flex-start;
+  gap: 6px;
+  height: 156px;
+  padding: 14px 14px 12px;
   font: inherit;
+  text-align: left;
   color: var(--text);
   background: rgba(19, 24, 48, 0.94);
   border: 1px solid var(--panel-border);
@@ -442,47 +625,102 @@ body {
   outline-offset: 2px;
 }
 
-.level-card:disabled {
-  opacity: 0.45;
+.level-card--done {
+  border-color: var(--green);
+}
+.level-card--new {
+  border-color: var(--blue);
+}
+
+.level-card--locked {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: rgba(35, 42, 85, 0.55);
+  color: var(--muted);
   cursor: not-allowed;
+}
+
+.level-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  align-self: stretch;
 }
 
 .level-card__number {
   display: flex;
   align-items: center;
-  justify-content: center;
-  height: 36px;
   font-family: var(--font-num);
   font-size: 30px;
   font-weight: 600;
   line-height: 1;
 }
-
 .level-card__number .icon {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
+}
+
+.level-card__badge {
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #04210f;
+  background: var(--green);
+  border-radius: 999px;
+}
+
+.level-card__name {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--muted);
+}
+.level-card--locked .level-card__head {
+  justify-content: center;
+}
+.level-card--locked .level-card__name {
+  flex: none;
+  font-size: 13px;
 }
 
 .level-card__stars {
   display: flex;
   gap: 2px;
 }
-
+.level-card--locked .level-card__stars {
+  display: none;
+}
 .level-card__stars .star {
   width: 18px;
   height: 18px;
 }
 
 .level-card__time {
-  min-height: 15px;
-  font-size: 12px;
-  color: var(--muted);
+  min-height: 16px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--green);
+}
+.level-card__time:empty {
+  display: none;
+}
+
+.level-card__tag {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--blue);
 }
 
 .stats {
-  margin: -10px 0 24px;
+  display: inline-block;
+  margin: -6px 0 22px;
+  padding: 6px 16px;
   color: var(--muted);
-  font-weight: 700;
+  font-weight: 800;
+  background: var(--surface);
+  border-radius: 999px;
 }
 
 .stats--record {

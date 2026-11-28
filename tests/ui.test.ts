@@ -161,12 +161,12 @@ describe("UIManager · end screens", () => {
     assert.equal($("#win-title").textContent, "You finished the game!");
   });
 
-  it("win buttons: Next level and Levels", () => {
+  it("win buttons: Next level, Again and Levels", () => {
     const { ui, log } = createUI();
     ui.showWinScreen(3, false, { time: 1, best: 1, isRecord: true });
     $$<HTMLButtonElement>("#win-title ~ .actions .btn").forEach((b) => b.click());
 
-    assert.deepEqual(log, ["next", "levels"]);
+    assert.deepEqual(log, ["next", "retry", "levels"]);
   });
 
   it("lose: Retry gets focus; buttons are wired", () => {

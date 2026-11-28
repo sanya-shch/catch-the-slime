@@ -441,10 +441,11 @@ export class Game {
         time: this.elapsedTime,
         best: record.bestTime,
         isRecord,
+        level: this.currentLevel,
       });
       this.soundManager.playWin();
     } else {
-      this.uiManager.showLoseScreen();
+      this.uiManager.showLoseScreen(this.currentLevel);
       this.soundManager.playLose();
     }
   };

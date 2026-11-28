@@ -3,9 +3,10 @@ import {
   STAR_2_THRESHOLD,
   STAR_3_THRESHOLD,
 } from "../core/constants";
-import { t } from "../i18n";
+import { levelName, t } from "../i18n";
 import { type Color, GameMode } from "../types";
 import { createIcon, type IconName } from "../utils/icons";
+import { createSlimeSprite } from "../utils/sprite";
 
 export interface UIHandlers {
   onSelectMode: (gameMode: GameMode) => void;
@@ -31,6 +32,8 @@ export interface WinResult {
   time: number;
   best: number;
   isRecord: boolean;
+  /** Shown under the title; omitted in tests that don't care. */
+  level?: number;
 }
 
 interface ButtonOptions {
@@ -74,6 +77,8 @@ export class UIManager {
   private enemyCounter: HTMLDivElement;
   private winOverlay: HTMLDivElement;
   private winTitle: HTMLHeadingElement;
+  private winLevel: HTMLParagraphElement;
+  private loseLevel: HTMLParagraphElement;
   private starsContainer: HTMLDivElement;
   private winNextButton: HTMLButtonElement;
   private winMenuButton: HTMLButtonElement;
@@ -155,17 +160,19 @@ export class UIManager {
         className: "btn--primary",
         onClick: handlers.onNextLevel,
       },
+      { icon: "retry", label: t("again"), onClick: handlers.onRetryGame },
       { icon: "home", label: t("levels"), onClick: handlers.onBackToLevels },
     ]);
     this.winOverlay = win.overlay;
     this.winTitle = win.title;
+    this.winLevel = win.level;
     this.winNextButton = win.buttons[0];
-    this.winMenuButton = win.buttons[1];
+    this.winMenuButton = win.buttons[2];
 
     this.starsContainer = createElement("div", "stars");
     this.starsContainer.setAttribute("aria-hidden", "true");
     this.winStats = createElement("p", "stats");
-    win.title.after(this.starsContainer, this.winStats);
+    win.level.after(this.starsContainer, this.winStats);
 
     const lose = this.createEndScreen(root, "lose", [
       {
@@ -177,6 +184,7 @@ export class UIManager {
       { icon: "home", label: t("levels"), onClick: handlers.onBackToLevels },
     ]);
     this.loseOverlay = lose.overlay;
+    this.loseLevel = lose.level;
     this.loseRetryButton = lose.buttons[0];
 
     this.toast = createElement("div", "toast", root);
@@ -227,13 +235,19 @@ export class UIManager {
     onStart: (gameMode: GameMode) => void
   ): HTMLDivElement {
     const overlay = createElement("div", "overlay", root);
-    const panel = createElement("div", "panel", overlay);
+    const panel = createElement("div", "panel panel--menu", overlay);
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-labelledby", "menu-title");
 
+    const mascot = createSlimeSprite("green", { scale: 3 });
+    mascot.classList.add("slime-sprite--bob");
+    panel.appendChild(mascot);
+
+    createElement("p", "menu-eyebrow", panel).textContent = t("eyebrow");
+
     const title = createElement("h1", "menu-title", panel);
     title.id = "menu-title";
-    title.append(createIcon("slime"), t("pageTitle"));
+    title.textContent = t("pageTitle");
 
     const tagline = createElement("p", "menu-tagline", panel);
     tagline.textContent = t("tagline");
@@ -266,6 +280,15 @@ export class UIManager {
     );
     addMode(GameMode.hard, t("hardMode"), t("hardModeHint"), "btn--danger");
 
+    const perks = createElement("ul", "menu-perks", panel);
+    for (const [icon, label] of [
+      ["star", t("perkStars")],
+      ["clock", t("perkRecords")],
+    ] as const) {
+      const item = createElement("li", `menu-perk menu-perk--${icon}`, perks);
+      item.append(createIcon(icon), label);
+    }
+
     return overlay;
   }
 
@@ -277,13 +300,24 @@ export class UIManager {
     const overlay = createElement("div", "overlay", root);
     overlay.hidden = true;
 
-    const panel = createElement("div", "panel", overlay);
+    const panel = createElement("div", `panel panel--${kind}`, overlay);
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-labelledby", `${kind}-title`);
+
+    // The same slime as in the game: happy on a win, flattened on a loss.
+    const mascot = createSlimeSprite(kind === "win" ? "green" : "red", {
+      dead: kind === "lose",
+      scale: 3,
+    });
+    if (kind === "win") mascot.classList.add("slime-sprite--bob");
+    panel.appendChild(mascot);
 
     const title = createElement("h2", "panel__title", panel);
     title.id = `${kind}-title`;
     title.textContent = t(kind);
+
+    const level = createElement("p", "panel__level", panel);
+    level.hidden = true;
 
     const actionsContainer = createElement("div", "actions", panel);
     const buttons = actions.map((action) => {
@@ -293,7 +327,7 @@ export class UIManager {
       return button;
     });
 
-    return { overlay, title, buttons };
+    return { overlay, title, level, buttons };
   }
 
   private createMuteButton(
@@ -350,18 +384,21 @@ export class UIManager {
     onPick: (level: number) => void,
     onBack: () => void
   ) {
-    const overlay = createElement("div", "overlay", root);
+    const overlay = createElement("div", "overlay overlay--levels", root);
     overlay.hidden = true;
 
-    const panel = createElement("div", "panel", overlay);
+    const panel = createElement("div", "panel panel--bare", overlay);
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-labelledby", "levels-title");
+
+    createElement("p", "menu-eyebrow", panel).textContent = t("levelsEyebrow");
 
     const title = createElement("h2", "panel__title", panel);
     title.id = "levels-title";
     title.textContent = t("selectLevel");
 
     const mode = createElement("p", "panel__subtitle", panel);
+    createElement("p", "panel__hint", panel).textContent = t("levelsHint");
     const grid = createElement("div", "levels", panel);
     this.onPickLevel = onPick;
 
@@ -382,23 +419,37 @@ export class UIManager {
 
     this.levelGrid.replaceChildren(
       ...cards.map((card) => {
-        const button = createElement("button", "level-card");
+        const done = card.stars > 0;
+        const state = !card.unlocked ? "locked" : done ? "done" : "new";
+        const name = levelName(card.level);
+
+        const button = createElement("button", `level-card level-card--${state}`);
         button.type = "button";
         button.disabled = !card.unlocked;
         button.setAttribute(
           "aria-label",
           card.unlocked
-            ? t("level", { n: card.level })
+            ? `${t("level", { n: card.level })}: ${name}`
             : `${t("level", { n: card.level })} (${t("locked")})`
         );
         button.addEventListener("click", () => this.onPickLevel(card.level));
 
-        const number = createElement("span", "level-card__number", button);
+        const head = createElement("span", "level-card__head", button);
+        const number = createElement("span", "level-card__number", head);
         if (card.unlocked) {
-          number.textContent = String(card.level);
+          number.textContent = String(card.level).padStart(2, "0");
+          if (done) {
+            createElement("span", "level-card__badge", head).textContent =
+              t("levelDone");
+          }
         } else {
           number.appendChild(createIcon("lock"));
         }
+
+        createElement("span", "level-card__name", button).textContent =
+          card.unlocked
+            ? name
+            : t("lockedHint", { n: Math.max(card.level - 1, 1) });
 
         const stars = createElement("span", "level-card__stars", button);
         for (let i = 0; i < 3; i++) {
@@ -412,6 +463,11 @@ export class UIManager {
           card.bestTime !== undefined
             ? t("seconds", { n: card.bestTime.toFixed(1) })
             : "";
+
+        if (state === "new") {
+          createElement("span", "level-card__tag", button).textContent =
+            t("levelNew");
+        }
 
         return button;
       })
@@ -510,6 +566,7 @@ export class UIManager {
     );
 
     this.winTitle.textContent = isLastLevel ? t("winFinal") : t("win");
+    this.setLevelLine(this.winLevel, result.level);
     this.winStats.textContent = [
       t("time", { seconds: result.time.toFixed(1) }),
       result.isRecord
@@ -523,11 +580,22 @@ export class UIManager {
     (isLastLevel ? this.winMenuButton : this.winNextButton).focus();
   }
 
+  private setLevelLine(element: HTMLElement, level?: number, hint?: string) {
+    const parts = [
+      level !== undefined ? levelName(level) : "",
+      hint ?? "",
+    ].filter(Boolean);
+
+    element.textContent = parts.join(" · ");
+    element.hidden = parts.length === 0;
+  }
+
   public hideWinScreen() {
     this.winOverlay.hidden = true;
   }
 
-  public showLoseScreen() {
+  public showLoseScreen(level?: number) {
+    this.setLevelLine(this.loseLevel, level, t("loseHint"));
     this.loseOverlay.hidden = false;
     this.loseRetryButton.focus();
   }

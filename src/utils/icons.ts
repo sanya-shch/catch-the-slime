@@ -19,6 +19,8 @@ const ICONS = {
   lock: "M12 2a5 5 0 0 0-5 5v3H5v12h14V10h-2V7a5 5 0 0 0-5-5zm-3 5a3 3 0 0 1 6 0v3H9zm3 8a2 2 0 1 1 0 4 2 2 0 0 1 0-4z",
   slime:
     "M3 19c0-5 3.5-10 9-10s9 5 9 10v1H3z",
+  clock:
+    "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7z",
 } as const;
 
 export type IconName = keyof typeof ICONS;

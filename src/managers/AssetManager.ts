@@ -1,56 +1,51 @@
-import { Assets, Texture } from "pixi.js";
+import { Assets, type Spritesheet, type Texture } from "pixi.js";
 import type { Color } from "../types";
 
+const COLORS: Color[] = ["green", "red", "blue"];
+const IDLE_FRAMES = 8;
+const DEAD_FRAMES = 3;
+
+type Frames = Record<Color, Texture[]>;
+
 export class AssetManager {
-  private idleSheet: Texture[] = [];
-  private deadSheet: Texture[] = [];
-  private redIdleSheet: Texture[] = [];
-  private blueIdleSheet: Texture[] = [];
-  private redDeadSheet: Texture[] = [];
-  private blueDeadSheet: Texture[] = [];
+  private idleFrames = {} as Frames;
+  private deadFrames = {} as Frames;
 
   async load(): Promise<void> {
-    Assets.add({ alias: "idle", src: "./assets/Idle.json" });
-    Assets.add({ alias: "dead", src: "./assets/Dead.json" });
-    Assets.add({ alias: "redIdle", src: "./assets/RedIdle.json" });
-    Assets.add({ alias: "blueIdle", src: "./assets/BlueIdle.json" });
-    Assets.add({ alias: "redDead", src: "./assets/RedDead.json" });
-    Assets.add({ alias: "blueDead", src: "./assets/BlueDead.json" });
+    Assets.add({ alias: "slimes", src: "./assets/slimes.json" });
+    const sheet = await Assets.load<Spritesheet>("slimes");
 
-    await Assets.load([
-      "idle",
-      "dead",
-      "redIdle",
-      "blueIdle",
-      "redDead",
-      "blueDead",
-    ]);
-
-    for (let i = 0; i < 8; i++) {
-      this.idleSheet.push(Texture.from(`idle_${i}.png`));
-      this.redIdleSheet.push(Texture.from(`redIdle_${i}.png`));
-      this.blueIdleSheet.push(Texture.from(`blueIdle_${i}.png`));
-    }
-    for (let i = 0; i < 3; i++) {
-      this.deadSheet.push(Texture.from(`dead_${i}.png`));
-      this.redDeadSheet.push(Texture.from(`redDead_${i}.png`));
-      this.blueDeadSheet.push(Texture.from(`blueDead_${i}.png`));
-    }
+    this.idleFrames = this.pickFrames(sheet, "idle", IDLE_FRAMES);
+    this.deadFrames = this.pickFrames(sheet, "dead", DEAD_FRAMES);
   }
 
-  getIdleTextures = (): Record<Color, Texture[]> => {
-    return {
-      green: this.idleSheet,
-      red: this.redIdleSheet,
-      blue: this.blueIdleSheet,
-    };
+  private pickFrames(sheet: Spritesheet, kind: string, count: number): Frames {
+    const frames = {} as Frames;
+
+    for (const color of COLORS) {
+      frames[color] = [];
+
+      for (let i = 0; i < count; i++) {
+        const name = `${kind}_${color}_${i}`;
+        const texture = sheet.textures[name];
+        if (!texture) {
+          throw new Error(`Missing sprite frame "${name}" in slimes.json`);
+        }
+
+        // Pixel art: scale with hard edges instead of blurring.
+        texture.source.scaleMode = "nearest";
+        frames[color].push(texture);
+      }
+    }
+
+    return frames;
+  }
+
+  getIdleTextures = (): Frames => {
+    return this.idleFrames;
   };
 
-  getDeadTextures = (): Record<Color, Texture[]> => {
-    return {
-      green: this.deadSheet,
-      red: this.redDeadSheet,
-      blue: this.blueDeadSheet,
-    };
+  getDeadTextures = (): Frames => {
+    return this.deadFrames;
   };
 }

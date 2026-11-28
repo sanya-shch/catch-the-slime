@@ -105,6 +105,7 @@ export class LevelManager {
         enemyBehavior
       );
 
+      this.container.addChild(enemy.shadow);
       this.container.addChild(enemy.sprite);
       this.enemies.push(enemy);
     }
@@ -118,6 +119,7 @@ export class LevelManager {
 
   clearLevel = () => {
     this.enemies.forEach((enemy) => {
+      this.container.removeChild(enemy.shadow);
       this.container.removeChild(enemy.sprite);
       this.container.removeChild(enemy.deadAnimation);
       enemy.destroy();

@@ -9,12 +9,10 @@ export const STAR_3_THRESHOLD = 0.33;
 export const SCREEN_WIDTH = 800;
 export const SCREEN_HEIGHT = 600;
 
-export const SLIME_SCALE = 1.5;
+export const SLIME_FRAME = { width: 52, height: 32 };
 
-// The visible part of the slime inside its 64x64 sprite frame (in frame pixels,
-// before scaling). Used for the hit area and for the arena bounds, so the slime
-// bounces off the walls with its real edges and transparent pixels are not clickable.
-export const SLIME_BODY = { x: 6, y: 32, width: 47, height: 32 };
+// The art is pixel art: whole-number scales keep every pixel the same size.
+export const SLIME_SCALE = 2;
 
 // Combo: hits that follow each other within COMBO_WINDOW seconds build a streak.
 export const COMBO_WINDOW = 1.5;
@@ -26,5 +24,5 @@ export const COLOR_WARNING_MS = 700;
 
 // "Tough" slimes need two hits; the first hit makes them smaller and faster.
 export const TOUGH_HP = 2;
-export const TOUGH_SCALE = SLIME_SCALE * 1.35;
+export const TOUGH_SCALE = 3;
 export const ANGRY_SPEED_MULTIPLIER = 1.5;

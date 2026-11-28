@@ -1,9 +1,9 @@
-import { AnimatedSprite, Rectangle } from "pixi.js";
+import { AnimatedSprite, Graphics } from "pixi.js";
 import {
   ANGRY_SPEED_MULTIPLIER,
   SCREEN_HEIGHT,
   SCREEN_WIDTH,
-  SLIME_BODY,
+  SLIME_FRAME,
   SLIME_SCALE,
   TOUGH_HP,
   TOUGH_SCALE,
@@ -15,21 +15,22 @@ import type { EnemyBehavior } from "./EnemyBehavior";
 // Keeps zIndex positive so slimes are never sorted below the background.
 const Z_OFFSET = 100;
 const HIT_FLASH_MS = 160;
+const FADE_IN_MS = 300;
 
-const clamp = (value: number, min: number, max: number) =>
-  Math.min(Math.max(value, min), max);
+const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
-// Allowed sprite positions so the *visible* slime stays inside the arena.
+// Allowed sprite positions so the whole slime stays inside the arena.
 const boundsFor = (scale: number) => ({
-  minX: -SLIME_BODY.x * scale,
-  maxX: SCREEN_WIDTH - (SLIME_BODY.x + SLIME_BODY.width) * scale,
-  minY: -SLIME_BODY.y * scale,
-  maxY: SCREEN_HEIGHT - (SLIME_BODY.y + SLIME_BODY.height) * scale,
+  minX: 0,
+  maxX: SCREEN_WIDTH - SLIME_FRAME.width * scale,
+  minY: 0,
+  maxY: SCREEN_HEIGHT - SLIME_FRAME.height * scale,
 });
 
 export class Enemy {
   public sprite: AnimatedSprite;
   public deadAnimation: AnimatedSprite;
+  public shadow: Graphics;
   private isDead = false;
   private dx: number;
   private dy: number;
@@ -37,6 +38,7 @@ export class Enemy {
   private scale: number;
   private bounds: ReturnType<typeof boundsFor>;
   private flashLeft = 0;
+  private fadeLeft = FADE_IN_MS;
 
   constructor(
     assets: EnemyAssets,
@@ -45,13 +47,15 @@ export class Enemy {
     private color: Color,
     private speed: number,
     private type: EnemyType,
-    private behavior: EnemyBehavior
+    private behavior: EnemyBehavior,
   ) {
     this.hp = type === "tough" ? TOUGH_HP : 1;
     this.scale = type === "tough" ? TOUGH_SCALE : SLIME_SCALE;
     this.bounds = boundsFor(this.scale);
 
-    this.sprite = new AnimatedSprite(assets.getIdleTextures(color));
+    const idleTextures = assets.getIdleTextures(color);
+
+    this.sprite = new AnimatedSprite(idleTextures);
     this.sprite.animationSpeed = speed;
     this.sprite.x = clamp(x, this.bounds.minX, this.bounds.maxX);
     this.sprite.y = clamp(y, this.bounds.minY, this.bounds.maxY);
@@ -59,13 +63,16 @@ export class Enemy {
     this.sprite.eventMode = "static";
     this.sprite.cursor = "pointer";
     this.sprite.scale = this.scale;
-    this.sprite.hitArea = new Rectangle(
-      SLIME_BODY.x,
-      SLIME_BODY.y,
-      SLIME_BODY.width,
-      SLIME_BODY.height
-    );
-    this.sprite.play();
+    this.sprite.alpha = 0; // fades in, see update()
+    // Start on a random frame so the slimes don't all wobble in sync.
+    this.sprite.gotoAndPlay(Math.floor(Math.random() * idleTextures.length));
+
+    // Soft blob shadow under the slime (sorted just below it).
+    this.shadow = new Graphics()
+      .ellipse(0, 0, SLIME_FRAME.width * 0.46, 4)
+      .fill({ color: 0x000000, alpha: 0.3 });
+    this.shadow.alpha = 0;
+    this.syncShadow();
 
     this.deadAnimation = new AnimatedSprite(assets.getDeadTextures(color));
     this.deadAnimation.animationSpeed = 0.2;
@@ -85,6 +92,12 @@ export class Enemy {
 
   update(delta: number) {
     if (this.isDead) return;
+
+    if (this.fadeLeft > 0) {
+      this.fadeLeft = Math.max(this.fadeLeft - delta, 0);
+      this.sprite.alpha = 1 - this.fadeLeft / FADE_IN_MS;
+      this.shadow.alpha = this.sprite.alpha;
+    }
 
     if (this.flashLeft > 0) {
       this.flashLeft -= delta;
@@ -114,7 +127,16 @@ export class Enemy {
 
     this.sprite.x = x;
     this.sprite.y = y;
-    this.sprite.zIndex = y + Z_OFFSET;
+    this.syncShadow();
+  }
+
+  // Keeps the shadow under the slime, in front of the floor, behind the body.
+  private syncShadow() {
+    this.sprite.zIndex = this.sprite.y + Z_OFFSET;
+    this.shadow.zIndex = this.sprite.zIndex - 0.5;
+    this.shadow.scale = this.scale;
+    this.shadow.x = this.sprite.x + (SLIME_FRAME.width * this.scale) / 2;
+    this.shadow.y = this.sprite.y + (SLIME_FRAME.height - 1) * this.scale;
   }
 
   private handleClick = () => {
@@ -140,16 +162,9 @@ export class Enemy {
     this.sprite.scale = this.scale;
     this.deadAnimation.scale = this.scale;
     const after = this.getCenter();
-    this.sprite.x = clamp(
-      this.sprite.x + before.x - after.x,
-      this.bounds.minX,
-      this.bounds.maxX
-    );
-    this.sprite.y = clamp(
-      this.sprite.y + before.y - after.y,
-      this.bounds.minY,
-      this.bounds.maxY
-    );
+    this.sprite.x = clamp(this.sprite.x + before.x - after.x, this.bounds.minX, this.bounds.maxX);
+    this.sprite.y = clamp(this.sprite.y + before.y - after.y, this.bounds.minY, this.bounds.maxY);
+    this.syncShadow();
     this.dx *= ANGRY_SPEED_MULTIPLIER;
     this.dy *= ANGRY_SPEED_MULTIPLIER;
     this.sprite.tint = 0xff7070;
@@ -166,6 +181,7 @@ export class Enemy {
     this.sprite.cursor = "auto";
     this.sprite.stop();
     this.sprite.visible = false;
+    this.shadow.visible = false;
 
     this.deadAnimation.x = this.sprite.x;
     this.deadAnimation.y = this.sprite.y;
@@ -195,13 +211,14 @@ export class Enemy {
     this.deadAnimation.onComplete = undefined;
     this.sprite.destroy();
     this.deadAnimation.destroy();
+    this.shadow.destroy();
   }
 
   /** Center of the visible slime body, in arena coordinates. */
   getCenter() {
     return {
-      x: this.sprite.x + (SLIME_BODY.x + SLIME_BODY.width / 2) * this.scale,
-      y: this.sprite.y + (SLIME_BODY.y + SLIME_BODY.height / 2) * this.scale,
+      x: this.sprite.x + (SLIME_FRAME.width * this.scale) / 2,
+      y: this.sprite.y + (SLIME_FRAME.height * this.scale) / 2,
     };
   }
 

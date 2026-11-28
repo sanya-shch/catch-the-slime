@@ -2,9 +2,9 @@ import { Container, Graphics, Text, type Ticker } from "pixi.js";
 import type { Color } from "../types";
 
 export const COLOR_HEX: Record<Color, number> = {
-  red: 0xff6768,
-  green: 0x28cc75,
-  blue: 0x298eea,
+  red: 0xf87171,
+  green: 0x33d283,
+  blue: 0x5eb6f5,
 };
 
 const MAX_ITEMS = 200;

@@ -2,37 +2,41 @@
 :root {
   --bg-1: #1d2243;
   --bg-2: #0a0c1b;
-  --panel: rgba(13, 16, 36, 0.86);
-  --panel-border: rgba(255, 255, 255, 0.14);
+  --panel: rgba(19, 24, 48, 0.94);
+  --panel-border: rgba(120, 134, 200, 0.28);
+  --surface: #232a55; /* secondary buttons, chips, inactive tracks */
+  --surface-2: #2c3568;
   --text: #f4f6ff;
-  --muted: #a9b0d6;
+  --muted: #a3abd0;
 
-  --green: #28cc75;
-  --red: #ff6768;
-  --blue: #298eea;
-  --yellow: #ffd23f;
+  --green: #33d283;
+  --red: #f87171;
+  --blue: #5eb6f5;
+  --yellow: #f7c948;
 
   --accent: var(--green);
-  --font: "Trebuchet MS", "Segoe UI", system-ui, -apple-system, "Helvetica Neue",
-    Arial, sans-serif;
+  --font: "Nunito", "Trebuchet MS", "Segoe UI", system-ui, -apple-system,
+    "Helvetica Neue", Arial, sans-serif;
+  /* Rounded display face for numbers (digits only: it has no Cyrillic). */
+  --font-num: "Fredoka", "Nunito", system-ui, sans-serif;
 
   color-scheme: dark;
 }
 
 /* Hard Mode: the page and the arena frame take the color of the current target. */
 body[data-color="red"] {
-  --bg-1: #5c2030;
-  --bg-2: #1a0a10;
+  --bg-1: #4d1d2e;
+  --bg-2: #14080d;
   --accent: var(--red);
 }
 body[data-color="green"] {
-  --bg-1: #17503a;
-  --bg-2: #08190f;
+  --bg-1: #15452f;
+  --bg-2: #07150c;
   --accent: var(--green);
 }
 body[data-color="blue"] {
-  --bg-1: #173f66;
-  --bg-2: #08121f;
+  --bg-1: #163a5e;
+  --bg-2: #07101c;
   --accent: var(--blue);
 }
 
@@ -171,22 +175,22 @@ body {
   gap: 8px;
   padding: 10px 18px;
   font: inherit;
-  font-weight: 700;
+  font-weight: 800;
   font-size: 16px;
   line-height: 20px;
   color: var(--text);
-  background: rgba(22, 26, 58, 0.88);
+  background: var(--surface);
   border: 1px solid var(--panel-border);
-  border-radius: 12px;
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+  border-radius: 14px;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
   cursor: pointer;
   transition: transform 0.1s ease, background 0.15s ease,
     border-color 0.15s ease;
 }
 
 .btn:hover:not(:disabled) {
-  background: rgba(44, 50, 100, 0.96);
-  border-color: rgba(255, 255, 255, 0.35);
+  background: var(--surface-2);
+  border-color: rgba(190, 200, 255, 0.45);
   transform: translateY(-1px);
 }
 
@@ -216,23 +220,33 @@ body {
 }
 
 .btn--primary {
-  color: #05200f;
-  background: linear-gradient(#3be08f, #1fae62);
-  border-color: #17894f;
+  color: #04210f;
+  background: var(--green);
+  border-color: transparent;
+  box-shadow: 0 3px 0 #1d8f55;
 }
 .btn--primary:hover:not(:disabled) {
-  background: linear-gradient(#52eaa0, #25bd6e);
-  border-color: #2fd283;
+  background: #4adf94;
+  border-color: transparent;
 }
 
 .btn--danger {
   color: #2a0509;
-  background: linear-gradient(#ff8082, #e24b4e);
-  border-color: #b93538;
+  background: var(--red);
+  border-color: transparent;
+  box-shadow: 0 3px 0 #b23c3c;
 }
 .btn--danger:hover:not(:disabled) {
-  background: linear-gradient(#ff9597, #ef5c5f);
-  border-color: #ff7477;
+  background: #ff8585;
+  border-color: transparent;
+}
+
+/* Quiet button: no fill, for low-priority actions ("Exit to menu"). */
+.btn--ghost {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--muted);
 }
 
 .icon {
@@ -249,9 +263,9 @@ body {
   z-index: 10;
   display: grid;
   place-items: center;
-  background: rgba(5, 7, 18, 0.55);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
+  background: rgba(6, 8, 20, 0.62);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
 .panel {
@@ -269,6 +283,7 @@ body {
 .panel__title {
   margin: 0 0 24px;
   font-size: 32px;
+  font-weight: 800;
   line-height: 1.15;
 }
 
@@ -282,10 +297,7 @@ body {
   font-weight: 800;
   line-height: 1.1;
   letter-spacing: 0.5px;
-  background: linear-gradient(90deg, #5cf0a6, var(--yellow));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--text);
 }
 
 .menu-title .icon {
@@ -317,6 +329,7 @@ body {
 .mode__hint {
   color: var(--muted);
   font-size: 13px;
+  font-weight: 600;
 }
 
 .actions {
@@ -336,7 +349,7 @@ body {
 .star {
   width: 52px;
   height: 52px;
-  fill: #363b66;
+  fill: #343b6c;
 }
 
 .star--on {
@@ -355,7 +368,7 @@ body {
   font-weight: 700;
   line-height: 20px;
   color: #fff;
-  background: rgba(192, 57, 43, 0.95);
+  background: rgba(214, 69, 69, 0.96);
   border-radius: 10px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
 }
@@ -410,16 +423,16 @@ body {
   padding: 12px 6px 8px;
   font: inherit;
   color: var(--text);
-  background: rgba(22, 26, 58, 0.88);
+  background: rgba(19, 24, 48, 0.94);
   border: 1px solid var(--panel-border);
-  border-radius: 14px;
+  border-radius: 16px;
   cursor: pointer;
   transition: transform 0.1s ease, background 0.15s ease,
     border-color 0.15s ease;
 }
 
 .level-card:hover:not(:disabled) {
-  background: rgba(44, 50, 100, 0.96);
+  background: var(--surface);
   border-color: var(--accent);
   transform: translateY(-2px);
 }
@@ -439,8 +452,9 @@ body {
   align-items: center;
   justify-content: center;
   height: 36px;
+  font-family: var(--font-num);
   font-size: 30px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1;
 }
 

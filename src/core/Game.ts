@@ -28,9 +28,9 @@ import { type Color, GameMode } from "../types";
 
 type Phase = "menu" | "loading" | "playing" | "paused" | "ended";
 
-const YELLOW = 0xffd23f;
-const RED = 0xff6768;
-const GREEN = 0x28cc75;
+const YELLOW = 0xf7c948;
+const RED = 0xf87171;
+const GREEN = 0x33d283;
 
 export class Game {
   private levelManager: LevelManager;

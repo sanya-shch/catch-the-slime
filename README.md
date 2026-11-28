@@ -42,6 +42,9 @@ npm run typecheck
 
 # Production build (output in dist/)
 npm run build
+
+# Tests (see "Tests" below)
+npm test
 ```
 
 ## 📁 File Structure

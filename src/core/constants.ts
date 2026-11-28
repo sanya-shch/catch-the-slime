@@ -9,6 +9,8 @@ export const STAR_3_THRESHOLD = 0.33;
 export const SCREEN_WIDTH = 800;
 export const SCREEN_HEIGHT = 600;
 
+// Size of one slime texture in the atlas (see tools/pack_slimes.py). The frames
+// are cropped to the slime, so the texture *is* the slime's body.
 export const SLIME_FRAME = { width: 52, height: 32 };
 
 // The art is pixel art: whole-number scales keep every pixel the same size.

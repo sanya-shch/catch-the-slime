@@ -72,9 +72,9 @@ const uk: Record<MessageKey, string> = {
   startError: "Не вдалося запустити гру. Перезавантажте сторінку.",
 };
 
-type Lang = "en" | "uk";
+export type Lang = "en" | "uk";
 
-const messages: Record<Lang, Record<MessageKey, string>> = { en, uk };
+export const messages: Record<Lang, Record<MessageKey, string>> = { en, uk };
 
 function detectLanguage(): Lang {
   // `?lang=uk` / `?lang=en` overrides the browser language.

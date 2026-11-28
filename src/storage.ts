@@ -128,3 +128,8 @@ export function saveSettings(settings: Partial<Settings>) {
   Object.assign(load(), settings);
   persist();
 }
+
+/** Forgets the in-memory copy so the next call re-reads localStorage (used by tests). */
+export function resetStorageCache() {
+  cache = undefined;
+}

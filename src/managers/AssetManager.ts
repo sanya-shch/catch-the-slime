@@ -7,6 +7,10 @@ const DEAD_FRAMES = 3;
 
 type Frames = Record<Color, Texture[]>;
 
+/**
+ * Loads the slime atlas (public/assets/slimes.json, built by
+ * tools/pack_slimes.py). Frames are named `idle_<color>_<n>` / `dead_<color>_<n>`.
+ */
 export class AssetManager {
   private idleFrames = {} as Frames;
   private deadFrames = {} as Frames;

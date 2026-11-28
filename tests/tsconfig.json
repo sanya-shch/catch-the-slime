@@ -1,0 +1,14 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "..",
+    "lib": ["ES2020", "DOM"],
+    "types": [],
+    "paths": {
+      "pixi.js": ["./mocks/pixi.ts"],
+      "howler": ["./mocks/howler.ts"]
+    }
+  },
+  "include": ["./**/*.ts"]
+}

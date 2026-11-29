@@ -12,5 +12,6 @@
     { "x": 100, "y": 350, "speed": 0.25, "color": "blue" },
     { "x": 300, "y": 420, "speed": 0.3, "color": "green" }
   ],
-  "timeLimit": 60
+  "timeLimit": 60,
+  "normalTimeLimit": 35
 }

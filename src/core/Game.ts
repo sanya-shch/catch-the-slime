@@ -3,6 +3,7 @@ import {
   type LevelConfig,
   LevelManager,
   parseLevel,
+  timeLimitFor,
 } from "../managers/LevelManager";
 import { UIManager, type LevelCard } from "../managers/UIManager";
 import type { AssetManager } from "../managers/AssetManager";
@@ -145,9 +146,10 @@ export class Game {
 
     this.enemyKilledCount = 0;
     this.totalEnemies = levelData.enemies.length;
-    this.levelTimeLimit = levelData.timeLimit;
-    this.totalTime = levelData.timeLimit;
-    this.remainingTime = levelData.timeLimit;
+    const timeLimit = timeLimitFor(levelData, this.gameMode);
+    this.levelTimeLimit = timeLimit;
+    this.totalTime = timeLimit;
+    this.remainingTime = timeLimit;
     this.elapsedTime = 0;
     this.boosterUsed = false;
     this.boosterUnlocked = false;

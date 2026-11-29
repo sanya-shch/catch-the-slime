@@ -9,5 +9,6 @@
     { "x": 200, "y": 300, "speed": 0.3, "color": "red" },
     { "x": 400, "y": 480, "speed": 0.25, "color": "green" }
   ],
-  "timeLimit": 60
+  "timeLimit": 60,
+  "normalTimeLimit": 30
 }

@@ -15,7 +15,17 @@ export interface EnemyConfig {
 
 export interface LevelConfig {
   enemies: EnemyConfig[];
+  /** Seconds for the level (Hard Mode, and Normal Mode if it has no own limit). */
   timeLimit: number;
+  /** Normal Mode is much easier (no color rule), so it may have less time. */
+  normalTimeLimit?: number;
+}
+
+/** The time limit of a level in the given mode. */
+export function timeLimitFor(level: LevelConfig, mode: GameMode): number {
+  return mode === GameMode.normal
+    ? level.normalTimeLimit ?? level.timeLimit
+    : level.timeLimit;
 }
 
 const COLORS: readonly string[] = ["red", "green", "blue"];
@@ -30,10 +40,19 @@ export function parseLevel(data: unknown): LevelConfig {
     throw new Error("Level data must be an object");
   }
 
-  const { enemies, timeLimit } = data as Record<string, unknown>;
+  const { enemies, timeLimit, normalTimeLimit } = data as Record<
+    string,
+    unknown
+  >;
 
   if (!isFiniteNumber(timeLimit) || timeLimit <= 0) {
     throw new Error("Level timeLimit must be a positive number");
+  }
+  if (
+    normalTimeLimit !== undefined &&
+    (!isFiniteNumber(normalTimeLimit) || normalTimeLimit <= 0)
+  ) {
+    throw new Error("Level normalTimeLimit must be a positive number");
   }
   if (!Array.isArray(enemies) || enemies.length === 0) {
     throw new Error("Level must contain at least one enemy");
@@ -41,6 +60,7 @@ export function parseLevel(data: unknown): LevelConfig {
 
   return {
     timeLimit,
+    ...(normalTimeLimit !== undefined && { normalTimeLimit }),
     enemies: enemies.map((raw, index) => {
       const { x, y, speed, color, type = "normal" } = (raw ??
         {}) as Record<string, unknown>;

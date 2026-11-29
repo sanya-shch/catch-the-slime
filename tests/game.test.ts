@@ -98,6 +98,29 @@ describe("Game · ending a level", () => {
   });
 });
 
+describe("Game · time limit per mode", () => {
+  it("Normal Mode uses normalTimeLimit, Hard Mode uses timeLimit", async () => {
+    const normal = await newGame({ mode: GameMode.normal, timeLimit: 60, normalTimeLimit: 25 });
+    assert.equal(normal.game.remainingTime, 25);
+    assert.equal(normal.game.levelTimeLimit, 25);
+
+    const hard = await newGame({ mode: GameMode.hard, timeLimit: 60, normalTimeLimit: 25 });
+    assert.equal(hard.game.remainingTime, 60);
+  });
+
+  it("without normalTimeLimit both modes use timeLimit", async () => {
+    const normal = await newGame({ mode: GameMode.normal, timeLimit: 40 });
+    assert.equal(normal.game.remainingTime, 40);
+  });
+
+  it("the stars of Normal Mode are measured against its own limit", async () => {
+    const t = await newGame({ timeLimit: 60, normalTimeLimit: 20 });
+    t.game.elapsedTime = 8; // 8 s of 20 s is 40 %: 2 stars (it would be 3 of 60 s)
+    t.game.endGame(true);
+    assert.equal(earnedStars(), 2);
+  });
+});
+
 describe("Game · stars", () => {
   const starsFor = async (elapsed: number, limit = 60) => {
     const t = await newGame({ timeLimit: limit });

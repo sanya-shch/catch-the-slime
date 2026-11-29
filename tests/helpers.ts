@@ -21,9 +21,14 @@ export const DEFAULT_ENEMIES = [
   slime(600, 300, "blue"),
 ];
 
-export const levelOf = (enemies: unknown[], timeLimit = 60) => ({
+export const levelOf = (
+  enemies: unknown[],
+  timeLimit = 60,
+  normalTimeLimit?: number
+) => ({
   enemies,
   timeLimit,
+  ...(normalTimeLimit !== undefined && { normalTimeLimit }),
 });
 
 // ---- fetch: the game loads assets/levels/levelN.json; tests serve their own level ----
@@ -141,6 +146,8 @@ export interface NewGameOptions {
   level?: number;
   enemies?: unknown[];
   timeLimit?: number;
+  /** Time for Normal Mode only (Hard Mode uses timeLimit). */
+  normalTimeLimit?: number;
   /** false: stop at the main menu instead of starting the level. */
   start?: boolean;
 }
@@ -151,11 +158,12 @@ export async function newGame(options: NewGameOptions = {}) {
     level = 1,
     enemies = DEFAULT_ENEMIES,
     timeLimit = 60,
+    normalTimeLimit,
     start = true,
   } = options;
 
   document.body.innerHTML = '<div id="game" class="game"></div>';
-  serveLevel(levelOf(enemies, timeLimit));
+  serveLevel(levelOf(enemies, timeLimit, normalTimeLimit));
 
   const root = document.getElementById("game")!;
   const app: any = new Application();

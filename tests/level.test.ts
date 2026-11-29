@@ -1,5 +1,6 @@
 import { MAX_LEVEL, SCREEN_HEIGHT, SCREEN_WIDTH, SLIME_FRAME, SLIME_SCALE, TOUGH_SCALE } from "../src/core/constants";
-import { parseLevel } from "../src/managers/LevelManager";
+import { parseLevel, timeLimitFor } from "../src/managers/LevelManager";
+import { GameMode } from "../src/types";
 import { assert, describe, it } from "./harness";
 import { realFetch } from "./helpers";
 
@@ -26,6 +27,29 @@ describe("parseLevel", () => {
 
   it("accepts the tough type", () => {
     assert.equal(parseLevel(level({ enemies: [enemy({ type: "tough" })] })).enemies[0].type, "tough");
+  });
+
+  it("normalTimeLimit is optional, kept when valid and rejected otherwise", () => {
+    assert.equal(parseLevel(level({ normalTimeLimit: 20 })).normalTimeLimit, 20);
+    assert.equal("normalTimeLimit" in parseLevel(level()), false);
+
+    for (const normalTimeLimit of [0, -5, "20", null, NaN, Infinity]) {
+      assert.throws(
+        () => parseLevel(level({ normalTimeLimit })),
+        "normalTimeLimit",
+        `normalTimeLimit ${normalTimeLimit}`
+      );
+    }
+  });
+
+  it("timeLimitFor: Normal Mode uses its own limit, Hard Mode the main one", () => {
+    const own = parseLevel(level({ timeLimit: 60, normalTimeLimit: 25 }));
+    assert.equal(timeLimitFor(own, GameMode.normal), 25);
+    assert.equal(timeLimitFor(own, GameMode.hard), 60);
+
+    const plain = parseLevel(level({ timeLimit: 60 }));
+    assert.equal(timeLimitFor(plain, GameMode.normal), 60);
+    assert.equal(timeLimitFor(plain, GameMode.hard), 60);
   });
 
   it("drops unknown fields instead of passing them on", () => {
@@ -116,18 +140,31 @@ describe("shipped levels", () => {
   });
 
   it("difficulty never drops: clicks per second and slime speed only go up", async () => {
-    // A tough slime needs two clicks, so it counts twice.
-    const stats = [];
-    for (let n = 1; n <= MAX_LEVEL; n++) {
-      const { enemies, timeLimit } = await load(n);
-      const clicks = enemies.reduce((sum, e) => sum + (e.type === "tough" ? 2 : 1), 0);
-      const speed = enemies.reduce((sum, e) => sum + e.speed, 0) / enemies.length;
-      stats.push({ pace: clicks / timeLimit, speed });
-    }
+    // A tough slime needs two clicks, so it counts twice. Checked per mode,
+    // because the two modes have different time limits.
+    for (const mode of [GameMode.normal, GameMode.hard]) {
+      const stats = [];
+      for (let n = 1; n <= MAX_LEVEL; n++) {
+        const level = await load(n);
+        const clicks = level.enemies.reduce((sum, e) => sum + (e.type === "tough" ? 2 : 1), 0);
+        const speed = level.enemies.reduce((sum, e) => sum + e.speed, 0) / level.enemies.length;
+        stats.push({ pace: clicks / timeLimitFor(level, mode), speed });
+      }
 
-    for (let i = 1; i < stats.length; i++) {
-      assert.ok(stats[i].pace >= stats[i - 1].pace, `level ${i + 1} needs fewer clicks per second`);
-      assert.ok(stats[i].speed >= stats[i - 1].speed, `level ${i + 1} has slower slimes`);
+      for (let i = 1; i < stats.length; i++) {
+        assert.ok(stats[i].pace >= stats[i - 1].pace, `${mode}: level ${i + 1} needs fewer clicks per second`);
+        assert.ok(stats[i].speed >= stats[i - 1].speed, `level ${i + 1} has slower slimes`);
+      }
+    }
+  });
+
+  it("Normal Mode never has more time than Hard Mode", async () => {
+    for (let n = 1; n <= MAX_LEVEL; n++) {
+      const level = await load(n);
+      assert.ok(
+        timeLimitFor(level, GameMode.normal) <= timeLimitFor(level, GameMode.hard),
+        `level ${n}: Normal has more time than Hard`
+      );
     }
   });
 });

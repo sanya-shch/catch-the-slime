@@ -56,7 +56,23 @@ body {
   height: 100%;
 }
 
+html {
+  overflow: hidden;
+}
+
 body {
+  /* Pinned to the screen. The 800 px arena is wider than a phone; if it could
+     stretch the page, phones would widen their layout viewport and shift
+     everything that is positioned on the screen (the "turn your phone" notice). */
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100dvh; /* the visible height, also while a mobile address bar moves */
+  box-sizing: border-box;
+  /* keep clear of a notch / rounded corners (the arena is centered in what is left) */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
   margin: 0;
   overflow: hidden;
   display: flex;
@@ -302,10 +318,12 @@ body {
     border-color 0.15s ease;
 }
 
-.btn:hover:not(:disabled) {
-  background: var(--surface-2);
-  border-color: rgba(190, 200, 255, 0.45);
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    background: var(--surface-2);
+    border-color: rgba(190, 200, 255, 0.45);
+    transform: translateY(-1px);
+  }
 }
 
 .btn:active:not(:disabled) {
@@ -339,9 +357,11 @@ body {
   border-color: transparent;
   box-shadow: 0 3px 0 #1d8f55;
 }
-.btn--primary:hover:not(:disabled) {
-  background: #4adf94;
-  border-color: transparent;
+@media (hover: hover) {
+  .btn--primary:hover:not(:disabled) {
+    background: #4adf94;
+    border-color: transparent;
+  }
 }
 
 .btn--danger {
@@ -350,9 +370,11 @@ body {
   border-color: transparent;
   box-shadow: 0 3px 0 #b23c3c;
 }
-.btn--danger:hover:not(:disabled) {
-  background: #ff8585;
-  border-color: transparent;
+@media (hover: hover) {
+  .btn--danger:hover:not(:disabled) {
+    background: #ff8585;
+    border-color: transparent;
+  }
 }
 
 /* Quiet button: no fill, for low-priority actions ("Exit to menu"). */
@@ -838,9 +860,11 @@ body {
   border-color: transparent;
   box-shadow: 0 3px 0 #1d8f55;
 }
-.toggle--on:hover:not(:disabled),
-.lang-btn--on:hover:not(:disabled) {
-  background: #4adf94;
+@media (hover: hover) {
+  .toggle--on:hover:not(:disabled),
+  .lang-btn--on:hover:not(:disabled) {
+    background: #4adf94;
+  }
 }
 .lang-switch {
   display: flex;
@@ -881,6 +905,78 @@ body {
 .game--calm *::after {
   animation: none !important;
   transition: none !important;
+}
+
+/* ---------- Small screens (phones) ---------- */
+/* fitToViewport() adds .game--compact when the arena is scaled down a lot and
+   sets --ui-boost: the HUD is enlarged by that factor so it stays readable
+   and easy to tap. (The level grid and the dialogs are left alone: they have
+   no room to grow.) */
+.game--compact .counter,
+.game--compact .toolbar,
+.game--compact .settings-btn,
+.game--compact .combo,
+.game--compact .stars-preview {
+  zoom: var(--ui-boost, 1);
+}
+/* leave room for the (enlarged) audio / settings row in the top-right corner */
+.game--compact .overlay {
+  box-sizing: border-box;
+  padding-top: 44px;
+}
+.game--compact .panel .btn,
+.game--compact .overlay--levels .actions .btn {
+  min-height: 54px;
+}
+
+/* "Turn your phone": only a phone held upright. Keep the media query in sync
+   with PORTRAIT_PHONE_QUERY in src/utils/layout.ts. */
+.rotate-hint {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  background: var(--bg-2);
+}
+.rotate-hint__icon {
+  width: 72px;
+  height: 72px;
+  margin-bottom: 8px;
+  fill: var(--green);
+  animation: rotate-hint 2.4s ease-in-out infinite;
+}
+.rotate-hint__title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+}
+.rotate-hint__text {
+  margin: 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+@keyframes rotate-hint {
+  0%,
+  20% {
+    transform: rotate(0);
+  }
+  60%,
+  100% {
+    transform: rotate(-90deg);
+  }
+}
+
+@media (orientation: portrait) and (max-width: 600px) and (pointer: coarse) {
+  .rotate-hint {
+    display: flex;
+  }
 }
 
 /* ---------- Toast ---------- */
@@ -990,10 +1086,12 @@ body {
     border-color 0.15s ease;
 }
 
-.level-card:hover:not(:disabled) {
-  background: var(--surface);
-  border-color: var(--accent);
-  transform: translateY(-2px);
+@media (hover: hover) {
+  .level-card:hover:not(:disabled) {
+    background: var(--surface);
+    border-color: var(--accent);
+    transform: translateY(-2px);
+  }
 }
 
 .level-card:focus-visible {

@@ -23,6 +23,7 @@ Built with **TypeScript**, **PixiJS**, and **Howler.js**.
 - Pause menu (also automatic when the tab is hidden) with the round stats, *Restart level* and *Exit to levels*
 - Settings screen: volume, music on/off, slime effects (particles and the wrong-click flash), reduce motion, and the language; everything is remembered
 - Responsive layout: the arena scales to any window size, works with touch
+- Works on phones in landscape: the arena fits the visible screen (notch, address bar), the HUD is enlarged on small screens, slimes have a bigger tap area, a phone held upright shows a "turn your phone" notice and pauses the round. "Add to Home Screen" opens it full screen
 - English and Ukrainian interface: switch it in the settings (the page reloads, and it is not offered during a round). Without a saved choice it follows the browser language; `?lang=uk` / `?lang=en` overrides both
 
 ### Keyboard
@@ -56,7 +57,7 @@ npm run build
 npm test
 ```
 
-## 📁 File Structure
+## File Structure
 
 ```bash
  ├── 📁.github/workflows/     # ci.yml: checks and GitHub Pages publishing

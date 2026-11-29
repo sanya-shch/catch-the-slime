@@ -264,6 +264,8 @@ export class UIManager {
     this.setVolumeUI(initialAudio.volume);
     this.applyPreferences(initialAudio.preferences ?? DEFAULT_PREFERENCES);
 
+    this.createRotateHint();
+
     const pause = this.createPauseMenu(root, handlers);
     this.pauseOverlay = pause.overlay;
     this.pauseResumeButton = pause.resume;
@@ -421,6 +423,19 @@ export class UIManager {
     });
 
     return { overlay, title, level, buttons };
+  }
+
+  /**
+   * "Turn your phone": shown by CSS only on a phone held upright. It sits in
+   * <body>, outside the scaled arena, so it covers the whole screen.
+   */
+  private createRotateHint() {
+    const hint = createElement("div", "rotate-hint", document.body);
+    hint.setAttribute("role", "alert");
+    hint.appendChild(createIcon("rotate", "icon rotate-hint__icon"));
+    createElement("p", "rotate-hint__title", hint).textContent =
+      t("rotateTitle");
+    createElement("p", "rotate-hint__text", hint).textContent = t("rotateHint");
   }
 
   private createPauseMenu(root: HTMLElement, handlers: UIHandlers) {

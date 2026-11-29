@@ -34,6 +34,7 @@ import {
   savePreferences,
 } from "../storage";
 import { t } from "../i18n";
+import { PORTRAIT_PHONE_QUERY } from "../utils/layout";
 import { type Color, GameMode } from "../types";
 
 type Phase = "menu" | "loading" | "playing" | "paused" | "ended";
@@ -109,6 +110,11 @@ export class Game {
     // Browsers throttle/stop rendering in background tabs: pause instead of
     // letting the player lose while they are away.
     document.addEventListener("visibilitychange", this.onVisibilityChange);
+
+    // Same for a phone turned upright: the game asks to turn it back.
+    window
+      .matchMedia?.(PORTRAIT_PHONE_QUERY)
+      ?.addEventListener?.("change", this.onOrientationChange);
 
     // Layout-independent keys (event.code), so they work on any keyboard layout.
     document.addEventListener("keydown", this.onKeyDown);
@@ -306,6 +312,10 @@ export class Game {
     this.uiManager.setColorWarning(false);
     this.phase = "ended";
     this.backToLevels();
+  };
+
+  private onOrientationChange = (event: { matches: boolean }) => {
+    if (event.matches && this.phase === "playing") this.togglePause();
   };
 
   private onVisibilityChange = () => {

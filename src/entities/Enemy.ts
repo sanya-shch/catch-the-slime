@@ -1,4 +1,4 @@
-import { AnimatedSprite, Graphics } from "pixi.js";
+import { AnimatedSprite, Graphics, Rectangle } from "pixi.js";
 import {
   ANGRY_SPEED_MULTIPLIER,
   SCREEN_HEIGHT,
@@ -10,6 +10,12 @@ import {
 } from "../core/constants";
 import type { Color, EnemyType } from "../types";
 import { EnemyAssets } from "./EnemyAssets";
+import { isTouchDevice } from "../utils/layout";
+
+// A finger is much less precise than a mouse and the arena is small on a
+// phone, so on touch screens the clickable area is bigger than the slime
+// (in texture pixels, so x2 / x3 on screen).
+const TOUCH_HIT_PADDING = 8;
 import type { EnemyBehavior } from "./EnemyBehavior";
 
 // Keeps zIndex positive so slimes are never sorted below the background.
@@ -62,6 +68,14 @@ export class Enemy {
     this.sprite.zIndex = this.sprite.y + Z_OFFSET;
     this.sprite.eventMode = "static";
     this.sprite.cursor = "pointer";
+    if (isTouchDevice()) {
+      this.sprite.hitArea = new Rectangle(
+        -TOUCH_HIT_PADDING,
+        -TOUCH_HIT_PADDING,
+        SLIME_FRAME.width + TOUCH_HIT_PADDING * 2,
+        SLIME_FRAME.height + TOUCH_HIT_PADDING * 2
+      );
+    }
     this.sprite.scale = this.scale;
     this.sprite.alpha = 0; // fades in, see update()
     // Start on a random frame so the slimes don't all wobble in sync.

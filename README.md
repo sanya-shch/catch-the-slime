@@ -3,29 +3,38 @@
 **"Catch the Slime"** is a fast-paced arcade game: catch all the bouncing slimes before time runs out!
 Built with **TypeScript**, **PixiJS**, and **Howler.js**.
 
-## ✨ Features
+## Screenshots
+
+![Main](assets/Main.png)
+![Game](assets/SelectLevel.png)
+![Won](assets/NormalMode.png)
+![Lose](assets/GameSettings.png)
+![HardMode](assets/HardMode.png)
+
+## Features
 
 - 5 levels with a level-select screen; progress, stars and best times are saved in the browser (a level opens after you beat the previous one)
 - 1–3 star rating based on how fast you finish, and a +15 s time booster (appears once per level, after a streak of 4 quick hits)
 - **Hard Mode**: only slimes of the highlighted color count; the color keeps changing (a warning pulse and a tick sound come just before it does)
 - **Tough slimes** (the big ones) need two hits: after the first they shrink and speed up
-- **Combos**: hit slimes in quick succession and every 3rd hit gives +1 s
+- **Combos**: hit slimes in quick succession and every 3rd hit gives +1 s; a combo of 4 earns the booster
 - A wrong click costs 5 s and shakes and flashes the arena
 - Particles and floating texts for hits, combos and penalties
-- Pause (also automatic when the tab is hidden), volume slider and mute; the settings are remembered
+- Pause menu (also automatic when the tab is hidden) with the round stats, *Restart level* and *Exit to levels*
+- Settings screen: volume, music on/off, slime effects (particles and the wrong-click flash), reduce motion, and the language; everything is remembered
 - Responsive layout: the arena scales to any window size, works with touch
-- English and Ukrainian interface (picked from the browser language, or force it with `?lang=uk` / `?lang=en`)
+- English and Ukrainian interface: switch it in the settings (the page reloads, and it is not offered during a round). Without a saved choice it follows the browser language; `?lang=uk` / `?lang=en` overrides both
 
 ### Keyboard
 
 | Key | Action |
 | --- | --- |
-| `P` / `Esc` | Pause / resume |
+| `P` / `Esc` | Pause / resume (Esc closes the settings first, if they are open) |
 | `M` | Mute / unmute |
 
 The keys work on any keyboard layout.
 
-## 🚀 Project Setup
+## Project Setup
 
 ```bash
 npm install
@@ -50,14 +59,17 @@ npm test
 ## 📁 File Structure
 
 ```bash
+ ├── 📁.github/workflows/     # ci.yml: checks and GitHub Pages publishing
  ├── 📁public/
  │   ├── 📁assets/
- │   │   ├── 📁levels/        # level1.json ... level5.json
+ │   │   ├── 📁levels/        # level1.json ... level5.json: slimes, timeLimit (Hard Mode) and normalTimeLimit (Normal Mode, optional)
  │   │   ├── 📁sounds/        # bg, kill, win, lose
  │   │   ├── background.jpg
- │   │   ├── style.css        # all UI styles and the color theme
- │   │   └── *.png / *.json   # slime sprite sheets (Idle / Dead, Red / Blue variants)
+ │   │   ├── style.css        # all UI styles and the color theme (fonts come from Google Fonts, with system fallbacks)
+ │   │   └── slimes.png/.json # slime sprite atlas (idle + dead frames in 3 colors)
  │   └── index.html
+ ├── 📁assets-src/slimes/     # original sprite sheets (source for the atlas)
+ ├── 📁tests/                 # browser tests (run.mjs, harness, mocks, *.test.ts)
  ├── 📁src/
  │   ├── 📁core/              # Game (state machine) and constants
  │   ├── 📁effects/           # particles and floating texts
@@ -75,11 +87,3 @@ npm test
  ├── tsconfig.json
  └── webpack.config.js
 ```
-
-## 📸 Screenshots
-
-![Main](assets/MainScreenshot.png)
-![Game](assets/GameScreenshot.png)
-![Won](assets/WonScreenshot.png)
-![Lose](assets/LoseScreenshot.png)
-![HardMode](assets/HardModeScreenshot.png)

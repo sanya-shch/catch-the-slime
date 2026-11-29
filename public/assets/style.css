@@ -141,30 +141,144 @@ body {
 
 .counter {
   position: absolute;
-  top: 18px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 7px 18px;
-  border-radius: 999px;
+  top: 16px;
+  left: 16px;
+  padding: 8px 18px 9px;
+  border-radius: 20px;
   background: var(--panel);
   border: 1px solid var(--panel-border);
-  font-weight: 700;
-  font-size: 16px;
-  line-height: 20px;
+  font-weight: 800;
+  font-size: 18px;
+  line-height: 22px;
   white-space: nowrap;
   pointer-events: none;
   z-index: 5;
 }
+.counter[data-level]::before {
+  content: attr(data-level);
+  display: block;
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
 
+/* One row in the top-right corner: [booster] [timer] [pause]; the audio
+   controls take its place on the menus. */
 .toolbar {
   position: absolute;
-  top: 18px;
-  right: 14px;
+  top: 16px;
+  right: 68px; /* leaves room for the settings button */
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  align-items: center;
   gap: 8px;
   z-index: 15;
+}
+.toolbar .audio {
+  order: -1;
+}
+.toolbar .timer {
+  order: 1;
+}
+.toolbar > .btn:nth-of-type(1) {
+  order: 2; /* pause */
+}
+.toolbar > .btn:nth-of-type(2) {
+  order: 0; /* booster */
+  color: #2a1f00;
+  background: var(--yellow);
+  border-color: transparent;
+  box-shadow: 0 3px 0 #b88f1e;
+}
+.toolbar > .btn:nth-of-type(2):disabled {
+  filter: grayscale(0.7);
+}
+
+/* Audio and settings live on the menus; during play the toolbar is just the
+   booster, timer and pause, and while paused it is hidden (the pause menu has
+   its own buttons). */
+.game--playing .audio,
+.game--playing .settings-btn {
+  display: none;
+}
+.game--playing .toolbar {
+  right: 16px;
+}
+.game--paused .toolbar {
+  visibility: hidden;
+}
+
+.settings-btn {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 15;
+}
+
+.timer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 96px;
+  padding: 5px 16px 6px;
+  border-radius: 20px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  line-height: 1;
+}
+.timer__label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.timer__value {
+  margin-top: 3px;
+  font-family: var(--font-num);
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--yellow);
+}
+.timer[data-level="high"] .timer__value {
+  color: var(--green);
+}
+.timer[data-level="low"] .timer__value {
+  color: var(--red);
+}
+
+.combo {
+  position: absolute;
+  left: 16px;
+  bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  font-weight: 800;
+  font-size: 15px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  pointer-events: none;
+  animation: pop 0.2s ease;
+}
+.combo .icon {
+  fill: var(--blue);
+}
+
+.stars-preview {
+  position: absolute;
+  right: 16px;
+  bottom: 18px;
+  display: flex;
+  gap: 3px;
+  pointer-events: none;
+}
+.stars-preview .star {
+  width: 24px;
+  height: 24px;
 }
 
 /* ---------- Buttons ---------- */
@@ -509,6 +623,266 @@ body {
   grid-column: 1 / -1;
 }
 
+/* ---------- Pause ---------- */
+.panel--pause {
+  width: 400px;
+  padding: 28px;
+  text-align: left;
+}
+.pause-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.pause-header__icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  color: #04210f;
+  background: var(--green);
+  border-radius: 14px;
+}
+.pause-header__icon .icon {
+  width: 24px;
+  height: 24px;
+}
+.pause-header .menu-eyebrow {
+  margin: 0 0 2px;
+  letter-spacing: 1px;
+  color: var(--green);
+}
+.pause-header .panel__title {
+  margin: 0;
+  font-size: 28px;
+}
+
+.pause-card {
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--panel-border);
+  border-radius: 16px;
+}
+.pause-card__top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.pause-card__time {
+  color: var(--yellow);
+  font-family: var(--font-num);
+  white-space: nowrap;
+}
+.pause-card__track {
+  height: 10px;
+  margin: 10px 0 14px;
+  overflow: hidden;
+  background: var(--surface);
+  border-radius: 999px;
+}
+.pause-card__bar {
+  height: 100%;
+  background: var(--green);
+  border-radius: 999px;
+}
+.pause-card__bar[data-level="mid"] {
+  background: var(--yellow);
+}
+.pause-card__bar[data-level="low"] {
+  background: var(--red);
+}
+.pause-card__stats {
+  display: flex;
+  justify-content: space-around;
+}
+.pause-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.pause-stat__value {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 24px;
+  font-family: var(--font-num);
+  font-size: 22px;
+  font-weight: 600;
+}
+.pause-stat__value .star {
+  width: 20px;
+  height: 20px;
+}
+.pause-stat__label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.panel--pause .actions .btn--primary {
+  padding: 14px 18px;
+}
+.pause-hint {
+  margin: 16px 0 0;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+/* ---------- Settings ---------- */
+.overlay--settings {
+  z-index: 18;
+}
+.panel--settings {
+  width: 440px;
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  padding: 24px 28px 26px;
+  text-align: left;
+}
+.panel--settings .pause-header {
+  margin-bottom: 18px;
+}
+.pause-header .btn--close {
+  margin-left: auto;
+  background: var(--surface);
+}
+.settings-icon {
+  background: var(--blue);
+}
+
+.setting-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--panel-border);
+  border-radius: 16px;
+}
+.setting__lead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.setting__icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: var(--surface);
+  border-radius: 12px;
+}
+.setting__icon--green .icon {
+  fill: var(--green);
+}
+.setting__icon--yellow .icon {
+  fill: var(--yellow);
+}
+.setting__icon--blue .icon {
+  fill: var(--blue);
+}
+.setting__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.setting__name {
+  font-weight: 800;
+  font-size: 16px;
+}
+.setting__hint {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.setting__badge {
+  padding: 3px 10px;
+  font-family: var(--font-num);
+  font-weight: 600;
+  color: #04210f;
+  background: var(--green);
+  border-radius: 999px;
+}
+.setting--volume > .volume {
+  flex: 1 0 100%;
+}
+.volume--wide {
+  width: 100%;
+  height: 24px;
+}
+.toggle,
+.lang-btn {
+  min-width: 118px;
+  padding: 8px 16px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.toggle--on,
+.lang-btn--on {
+  color: #04210f;
+  background: var(--green);
+  border-color: transparent;
+  box-shadow: 0 3px 0 #1d8f55;
+}
+.toggle--on:hover:not(:disabled),
+.lang-btn--on:hover:not(:disabled) {
+  background: #4adf94;
+}
+.lang-switch {
+  display: flex;
+  gap: 6px;
+}
+.setting--lang .setting__hint {
+  white-space: nowrap;
+}
+.setting--lang .lang-switch {
+  flex: 1 0 100%;
+}
+.lang-switch .lang-btn {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 14px;
+}
+.game--playing .setting--lang {
+  display: none;
+}
+
+.settings-footer {
+  display: flex;
+  gap: 12px;
+}
+.settings-footer .btn--primary {
+  flex: 1;
+  padding: 14px 18px;
+}
+.settings-footer .btn:not(.btn--primary) {
+  flex: 1.3;
+  color: var(--muted);
+  background: rgba(35, 42, 85, 0.5);
+}
+
+/* "Reduce motion" setting: no motion in the interface either. */
+.game--calm *,
+.game--calm *::before,
+.game--calm *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
 /* ---------- Toast ---------- */
 .toast {
   position: absolute;
@@ -591,7 +965,9 @@ body {
 
 .levels {
   display: grid;
-  grid-template-columns: repeat(5, 128px);
+  grid-template-columns: repeat(auto-fit, 128px);
+  justify-content: center;
+  max-width: 720px;
   gap: 12px;
 }
 

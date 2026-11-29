@@ -6,7 +6,7 @@ Built with **TypeScript**, **PixiJS**, and **Howler.js**.
 ## ✨ Features
 
 - 5 levels with a level-select screen; progress, stars and best times are saved in the browser (a level opens after you beat the previous one)
-- 1–3 star rating based on how fast you finish, and a +15 s time booster (once per level)
+- 1–3 star rating based on how fast you finish, and a +15 s time booster (appears once per level, after a streak of 4 quick hits)
 - **Hard Mode**: only slimes of the highlighted color count; the color keeps changing (a warning pulse and a tick sound come just before it does)
 - **Tough slimes** (the big ones) need two hits: after the first they shrink and speed up
 - **Combos**: hit slimes in quick succession and every 3rd hit gives +1 s

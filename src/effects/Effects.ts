@@ -23,6 +23,7 @@ interface Item {
 export class Effects {
   private layer = new Container();
   private items: Item[] = [];
+  private particles = true;
 
   constructor(stage: Container, ticker: Ticker) {
     this.layer.zIndex = 100000;
@@ -32,8 +33,15 @@ export class Effects {
     ticker.add(({ deltaMS }: Ticker) => this.update(deltaMS));
   }
 
+  /** The "Slime effects" setting: off means no droplets (texts still show). */
+  setParticles(on: boolean) {
+    this.particles = on;
+  }
+
   /** A burst of colored droplets, e.g. when a slime is defeated. */
   burst(x: number, y: number, color: number, count = 12) {
+    if (!this.particles) return;
+
     for (let i = 0; i < count; i++) {
       const angle = (Math.PI * 2 * i) / count + Math.random() * 0.5;
       const speed = 0.12 + Math.random() * 0.22;

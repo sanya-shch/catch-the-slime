@@ -14,14 +14,37 @@ export interface Settings {
   volume: number;
 }
 
-interface SaveData extends Settings {
+/** Extra switches from the settings screen (the audio ones are in Settings). */
+export interface Preferences {
+  music: boolean;
+  effects: boolean;
+  reduceMotion: boolean;
+}
+
+/** The language picked on the settings screen (none: follow the browser). */
+export type SavedLanguage = "en" | "uk";
+
+interface SaveData extends Settings, Preferences {
+  language?: SavedLanguage;
   levels: Record<string, LevelRecord>;
 }
+
+/** The system's "reduce motion" setting, the default for our own switch. */
+const systemPrefersReducedMotion = (): boolean => {
+  try {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
+};
 
 const createDefaults = (): SaveData => ({
   levels: {},
   muted: false,
   volume: 0.5,
+  music: true,
+  effects: true,
+  reduceMotion: systemPrefersReducedMotion(),
 });
 
 let cache: SaveData | undefined;
@@ -30,9 +53,17 @@ function sanitize(raw: unknown): SaveData {
   const data = createDefaults();
   if (typeof raw !== "object" || raw === null) return data;
 
-  const { levels, muted, volume } = raw as Record<string, unknown>;
+  const { levels, muted, volume, music, effects, reduceMotion } = raw as Record<
+    string,
+    unknown
+  >;
 
   if (typeof muted === "boolean") data.muted = muted;
+  const { language } = raw as Record<string, unknown>;
+  if (language === "en" || language === "uk") data.language = language;
+  if (typeof music === "boolean") data.music = music;
+  if (typeof effects === "boolean") data.effects = effects;
+  if (typeof reduceMotion === "boolean") data.reduceMotion = reduceMotion;
   if (typeof volume === "number" && volume >= 0 && volume <= 1) {
     data.volume = volume;
   }
@@ -127,6 +158,38 @@ export function getSettings(): Settings {
 export function saveSettings(settings: Partial<Settings>) {
   Object.assign(load(), settings);
   persist();
+}
+
+export function getLanguage(): SavedLanguage | undefined {
+  return load().language;
+}
+
+export function saveLanguage(language: SavedLanguage) {
+  load().language = language;
+  persist();
+}
+
+export function getPreferences(): Preferences {
+  const { music, effects, reduceMotion } = load();
+
+  return { music, effects, reduceMotion };
+}
+
+export function savePreferences(preferences: Partial<Preferences>) {
+  Object.assign(load(), preferences);
+  persist();
+}
+
+/** Puts every setting (volume, mute and the switches) back to its default. */
+export function resetSettings(): { settings: Settings; preferences: Preferences } {
+  const { muted, volume, music, effects, reduceMotion } = createDefaults();
+  Object.assign(load(), { muted, volume, music, effects, reduceMotion });
+  persist();
+
+  return {
+    settings: { muted, volume },
+    preferences: { music, effects, reduceMotion },
+  };
 }
 
 /** Forgets the in-memory copy so the next call re-reads localStorage (used by tests). */

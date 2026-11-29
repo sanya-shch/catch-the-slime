@@ -1,6 +1,11 @@
 import {
   getLevelRecord,
+  getLanguage,
+  getPreferences,
   getSettings,
+  saveLanguage,
+  resetSettings,
+  savePreferences,
   isLevelUnlocked,
   resetStorageCache,
   saveLevelResult,
@@ -89,6 +94,9 @@ describe("storage · results", () => {
       levels: { "hard:2": { stars: 2, bestTime: 33.5 } },
       muted: true,
       volume: 0.2,
+      music: true,
+      effects: true,
+      reduceMotion: false,
     });
 
     resetStorageCache();
@@ -194,5 +202,69 @@ describe("storage · blocked", () => {
       assert.equal(getSettings().volume, 0.2);
       assert.ok(isLevelUnlocked(normal, 2));
     });
+  });
+});
+
+describe("storage · preferences", () => {
+  it("default to music and effects on, reduced motion off", () => {
+    assert.deepEqual(getPreferences(), { music: true, effects: true, reduceMotion: false });
+  });
+
+  it("are saved, survive a reload and ignore wrong types", () => {
+    savePreferences({ music: false, reduceMotion: true });
+    resetStorageCache();
+    assert.deepEqual(getPreferences(), { music: false, effects: true, reduceMotion: true });
+
+    localStorage.setItem(KEY, JSON.stringify({ music: "no", effects: 0, reduceMotion: true }));
+    resetStorageCache();
+    assert.deepEqual(getPreferences(), { music: true, effects: true, reduceMotion: true });
+  });
+
+  it("resetSettings puts volume, mute and the switches back, but keeps the progress", () => {
+    saveLevelResult(normal, 1, 3, 10);
+    saveSettings({ muted: true, volume: 0.1 });
+    savePreferences({ music: false, effects: false, reduceMotion: true });
+
+    const result = resetSettings();
+    assert.deepEqual(result.settings, { muted: false, volume: 0.5 });
+    assert.deepEqual(result.preferences, { music: true, effects: true, reduceMotion: false });
+    assert.deepEqual(getLevelRecord(normal, 1), { stars: 3, bestTime: 10 });
+  });
+});
+
+describe("storage · language", () => {
+  it("is none by default, is saved, and a wrong value is ignored", () => {
+    assert.equal(getLanguage(), undefined);
+
+    saveLanguage("uk");
+    resetStorageCache();
+    assert.equal(getLanguage(), "uk");
+
+    localStorage.setItem(KEY, JSON.stringify({ language: "de" }));
+    resetStorageCache();
+    assert.equal(getLanguage(), undefined);
+  });
+
+  it("is kept when the settings are reset", () => {
+    saveLanguage("en");
+    resetSettings();
+    assert.equal(getLanguage(), "en");
+  });
+});
+
+describe("storage · reduce motion follows the system by default", () => {
+  it("is on when the system asks for less motion, until the player decides", () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: query.includes("reduce") })) as any;
+    try {
+      resetStorageCache();
+      assert.equal(getPreferences().reduceMotion, true);
+
+      savePreferences({ reduceMotion: false });
+      resetStorageCache();
+      assert.equal(getPreferences().reduceMotion, false, "the saved choice wins");
+    } finally {
+      window.matchMedia = original;
+    }
   });
 });

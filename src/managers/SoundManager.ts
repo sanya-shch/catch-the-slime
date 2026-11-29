@@ -1,5 +1,11 @@
 import { Howl, Howler } from "howler";
-import { getSettings, saveSettings } from "../storage";
+import {
+  getPreferences,
+  getSettings,
+  resetSettings,
+  savePreferences,
+  saveSettings,
+} from "../storage";
 import { toneDataUri } from "../utils/synth";
 
 const synth = (options: Parameters<typeof toneDataUri>[0]) =>
@@ -15,6 +21,8 @@ export class SoundManager {
   private tickSound: Howl;
   private muted: boolean;
   private volume: number;
+  private musicOn: boolean;
+  private bgWanted = false;
 
   constructor() {
     this.bgSound = new Howl({
@@ -36,9 +44,13 @@ export class SoundManager {
     this.volume = settings.volume;
     Howler.mute(this.muted);
     Howler.volume(this.volume);
+    this.musicOn = getPreferences().music;
   }
 
   public playBg = () => {
+    this.bgWanted = true;
+    if (!this.musicOn) return;
+
     if (this.killSound.playing()) this.killSound.stop();
     if (this.winSound.playing()) this.winSound.stop();
     if (this.loseSound.playing()) this.loseSound.stop();
@@ -47,10 +59,12 @@ export class SoundManager {
   };
 
   public stopBg = () => {
+    this.bgWanted = false;
     this.bgSound.stop();
   };
 
   public pauseBg = () => {
+    this.bgWanted = false;
     this.bgSound.pause();
   };
 
@@ -90,6 +104,27 @@ export class SoundManager {
     this.volume = Math.min(Math.max(volume, 0), 1);
     Howler.volume(this.volume);
     saveSettings({ volume: this.volume });
+  };
+
+  /** Switches only the background music; the sound effects stay on. */
+  public setMusic = (on: boolean) => {
+    this.musicOn = on;
+    savePreferences({ music: on });
+
+    if (!on) this.bgSound.pause();
+    else if (this.bgWanted && !this.bgSound.playing()) this.bgSound.play();
+  };
+
+  public isMusicOn = () => this.musicOn;
+
+  /** Back to the default volume / mute / music; returns what is now set. */
+  public resetAudio = () => {
+    const { settings, preferences } = resetSettings();
+    this.muted = settings.muted;
+    this.volume = settings.volume;
+    Howler.mute(this.muted);
+    Howler.volume(this.volume);
+    this.setMusic(preferences.music);
   };
 
   public isMuted = () => this.muted;

@@ -8,6 +8,7 @@ import { UIManager, type LevelCard } from "../managers/UIManager";
 import type { AssetManager } from "../managers/AssetManager";
 import {
   BOOSTER_TIME,
+  BOOSTER_UNLOCK_COMBO,
   COLOR_CHANGE_INTERVAL,
   COLOR_WARNING_MS,
   COMBO_BONUS_EVERY,
@@ -22,7 +23,15 @@ import { resetBodyBackground, updateBodyBackground } from "../utils/uiUtils";
 import type { SoundManager } from "../managers/SoundManager";
 import type { Enemy } from "../entities/Enemy";
 import { COLOR_HEX, Effects } from "../effects/Effects";
-import { getLevelRecord, isLevelUnlocked, saveLevelResult } from "../storage";
+import {
+  getLevelRecord,
+  getPreferences,
+  getSettings,
+  saveLanguage,
+  isLevelUnlocked,
+  saveLevelResult,
+  savePreferences,
+} from "../storage";
 import { t } from "../i18n";
 import { type Color, GameMode } from "../types";
 
@@ -46,6 +55,7 @@ export class Game {
   private elapsedTime = 0;
   private currentLevel = 1;
   private boosterUsed = false;
+  private boosterUnlocked = false;
   private gameMode: GameMode = GameMode.normal;
   private gameColor: Color = "green";
   private colorTimer = 0;
@@ -81,12 +91,19 @@ export class Game {
         onToggleMute: this.soundManager.toggleMute,
         onVolumeChange: this.soundManager.setVolume,
         onBackToLevels: this.backToLevels,
+        onRestartLevel: this.restartFromPause,
+        onExitToLevels: this.exitFromPause,
+        onChangeLanguage: this.onChangeLanguage,
+        onTogglePreference: this.onTogglePreference,
+        onResetSettings: this.onResetSettings,
       },
       {
         muted: this.soundManager.isMuted(),
         volume: this.soundManager.getVolume(),
+        preferences: getPreferences(),
       }
     );
+    this.effects.setParticles(getPreferences().effects);
 
     // Browsers throttle/stop rendering in background tabs: pause instead of
     // letting the player lose while they are away.
@@ -133,6 +150,7 @@ export class Game {
     this.remainingTime = levelData.timeLimit;
     this.elapsedTime = 0;
     this.boosterUsed = false;
+    this.boosterUnlocked = false;
     this.colorTimer = 0;
     this.colorWarned = false;
     this.combo = 0;
@@ -146,7 +164,7 @@ export class Game {
     this.uiManager.setColorWarning(false);
     this.uiManager.updateEnemyCounter(this.enemyKilledCount, this.totalEnemies);
     this.updateProgressBar();
-    this.uiManager.showGameUI(this.gameMode);
+    this.uiManager.showGameUI(this.gameMode, this.currentLevel);
 
     if (this.gameMode === GameMode.hard) {
       this.gameColor = this.pickColor(false) ?? this.gameColor;
@@ -244,6 +262,50 @@ export class Game {
     this.uiManager.togglePauseText(this.phase === "paused");
   };
 
+  // ----- Settings -----
+
+  private onTogglePreference = (
+    key: "music" | "effects" | "reduceMotion",
+    value: boolean
+  ) => {
+    if (key === "music") this.soundManager.setMusic(value);
+    else if (key === "effects") this.effects.setParticles(value);
+
+    savePreferences({ [key]: value });
+  };
+
+  private onChangeLanguage = (language: "en" | "uk") => {
+    saveLanguage(language);
+
+    // A ?lang= in the address would override the saved choice: drop it.
+    const url = new URL(window.location.href);
+    url.searchParams.delete("lang");
+    window.location.replace(url.toString());
+  };
+
+  private onResetSettings = () => {
+    this.soundManager.resetAudio();
+    this.effects.setParticles(true);
+
+    return { settings: getSettings(), preferences: getPreferences() };
+  };
+
+  private restartFromPause = () => {
+    if (this.phase !== "paused") return;
+
+    this.startGame(this.currentLevel);
+  };
+
+  private exitFromPause = () => {
+    if (this.phase !== "paused") return;
+
+    this.soundManager.stopBg();
+    this.uiManager.hideGameUI(this.gameMode);
+    this.uiManager.setColorWarning(false);
+    this.phase = "ended";
+    this.backToLevels();
+  };
+
   private onVisibilityChange = () => {
     if (document.hidden && this.phase === "playing") {
       this.togglePause();
@@ -252,6 +314,11 @@ export class Game {
 
   private onKeyDown = (event: KeyboardEvent) => {
     if (event.repeat) return;
+    // The settings screen already used this key (Esc closes it), and while it
+    // is open the game must not pause or resume behind it.
+    if (this.uiManager.consumedKey(event) || this.uiManager.isSettingsOpen()) {
+      return;
+    }
 
     if (event.code === "KeyP" || event.code === "Escape") {
       if (this.phase === "playing" || this.phase === "paused") {
@@ -300,6 +367,10 @@ export class Game {
     }
 
     this.updateProgressBar();
+    this.uiManager.updateStarsPreview(this.currentStars());
+    this.uiManager.updateCombo(
+      this.elapsedTime - this.lastHitTime <= COMBO_WINDOW ? this.combo : 0
+    );
 
     if (this.remainingTime <= 0) {
       this.remainingTime = 0;
@@ -396,6 +467,13 @@ export class Game {
       this.effects.floatText(x, y - 20, t("combo", { n: this.combo }), YELLOW);
     }
 
+    // A long enough streak earns the booster (once per round).
+    if (!this.boosterUnlocked && this.combo >= BOOSTER_UNLOCK_COMBO) {
+      this.boosterUnlocked = true;
+      this.uiManager.showBooster();
+      this.effects.floatText(x, y - 72, t("boosterReady"), YELLOW);
+    }
+
     if (this.combo % COMBO_BONUS_EVERY === 0) {
       this.remainingTime += COMBO_BONUS_TIME;
       this.totalTime = Math.max(this.totalTime, this.remainingTime);
@@ -426,9 +504,7 @@ export class Game {
 
     if (win) {
       // Stars depend on real elapsed time, so the booster can't inflate them.
-      let stars = 1;
-      if (this.elapsedTime < this.levelTimeLimit * STAR_2_THRESHOLD) stars = 2;
-      if (this.elapsedTime < this.levelTimeLimit * STAR_3_THRESHOLD) stars = 3;
+      const stars = this.currentStars();
 
       const { isRecord, record } = saveLevelResult(
         this.gameMode,
@@ -463,7 +539,9 @@ export class Game {
   };
 
   private useBooster = (): boolean => {
-    if (this.phase !== "playing" || this.boosterUsed) return false;
+    if (this.phase !== "playing" || !this.boosterUnlocked || this.boosterUsed) {
+      return false;
+    }
 
     this.boosterUsed = true;
     this.totalTime += BOOSTER_TIME;
@@ -474,9 +552,18 @@ export class Game {
     return true;
   };
 
+  /** Stars for the time spent so far (real elapsed time, not the booster). */
+  private currentStars(): number {
+    if (this.elapsedTime < this.levelTimeLimit * STAR_3_THRESHOLD) return 3;
+    if (this.elapsedTime < this.levelTimeLimit * STAR_2_THRESHOLD) return 2;
+
+    return 1;
+  }
+
   private updateProgressBar() {
     const progress = this.remainingTime / this.totalTime;
     this.uiManager.updateTimeProgress(progress);
+    this.uiManager.updateTimeText(this.remainingTime);
   }
 
   private updateColorChangeProgressBar() {

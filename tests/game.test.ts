@@ -115,6 +115,7 @@ describe("Game · stars", () => {
   it("the booster does not inflate the rating", async () => {
     const t = await newGame();
     t.tick(100, 400); // 40 s of play
+    t.game.boosterUnlocked = true;
     assert.ok(t.game.useBooster());
     killAll(t.enemies());
 
@@ -125,6 +126,7 @@ describe("Game · stars", () => {
 describe("Game · booster", () => {
   it("works once and adds time to both the budget and what is left", async () => {
     const t = await newGame();
+    t.game.boosterUnlocked = true;
     const before = t.game.remainingTime;
 
     assert.equal(t.game.useBooster(), true);
@@ -135,6 +137,7 @@ describe("Game · booster", () => {
 
   it("is refused while paused and after the level ended", async () => {
     const t = await newGame();
+    t.game.boosterUnlocked = true;
     pressKey("KeyP");
     assert.equal(t.game.useBooster(), false, "paused");
 
@@ -144,11 +147,54 @@ describe("Game · booster", () => {
   });
 
   it("the HUD button disables itself after use", async () => {
-    await newGame();
+    const t = await newGame();
     const button = document.querySelectorAll<HTMLButtonElement>(".toolbar .btn")[2];
+    t.game.boosterUnlocked = true;
+    t.game.uiManager.showBooster();
 
     button.click();
     assert.ok(button.disabled);
+    assert.ok(button.hidden);
+  });
+
+  it("is hidden and refused until a streak of 4 hits, then appears once", async () => {
+    const t = await newGame();
+    const button = document.querySelectorAll<HTMLButtonElement>(".toolbar .btn")[2];
+    const [a, b, c, d, e] = t.enemies();
+    assert.ok(button.hidden);
+    assert.equal(t.game.useBooster(), false, "not earned yet");
+
+    clickUntilDead(a);
+    clickUntilDead(b);
+    clickUntilDead(c);
+    assert.ok(button.hidden, "3 hits are not enough");
+
+    clickUntilDead(d);
+    assert.equal(t.game.combo, 4);
+    assert.ok(!button.hidden, "the 4th hit in a row earns it");
+
+    button.click();
+    assert.ok(button.hidden, "used");
+    clickUntilDead(e);
+    assert.ok(button.hidden, "only once per round");
+    assert.equal(t.game.useBooster(), false);
+  });
+
+  it("a broken streak does not earn it, and every new round starts without it", async () => {
+    const t = await newGame();
+    const button = document.querySelectorAll<HTMLButtonElement>(".toolbar .btn")[2];
+    const [a, b, c, d] = t.enemies();
+
+    clickUntilDead(a);
+    clickUntilDead(b);
+    t.tick(100, 20); // 2 s pause: the streak is over
+    clickUntilDead(c);
+    clickUntilDead(d);
+    assert.ok(button.hidden);
+
+    t.game.boosterUnlocked = true;
+    await t.game.startGame(1);
+    assert.equal(t.game.boosterUnlocked, false);
   });
 });
 
@@ -206,6 +252,48 @@ describe("Game · pause", () => {
 
     pause.click();
     assert.equal(pause.textContent, "Resume");
+  });
+
+  it("the pause menu: Restart starts the level again, Exit goes to the levels", async () => {
+    const t = await newGame();
+    const buttons = () =>
+      Array.from(document.querySelectorAll<HTMLButtonElement>(".panel--pause .actions .btn"));
+
+    pressKey("KeyP");
+    assert.equal(t.game.phase, "paused");
+    buttons()[2].click(); // restart
+    await Promise.resolve();
+    assert.ok(["loading", "playing"].includes(t.game.phase), t.game.phase);
+  });
+
+  it("the pause menu: Exit leaves the round for the level select", async () => {
+    const t = await newGame();
+
+    pressKey("KeyP");
+    document.querySelectorAll<HTMLButtonElement>(".panel--pause .actions .btn")[3].click();
+
+    assert.equal(t.game.phase, "menu");
+    assert.ok(!document.getElementById("levels-title")!.closest<HTMLElement>(".overlay")!.hidden);
+    assert.ok(document.getElementById("pause-title")!.closest<HTMLElement>(".overlay")!.hidden);
+  });
+});
+
+describe("Game · pause with the settings open", () => {
+  it("P and Esc leave the pause alone while the settings are on top of it", async () => {
+    const t = await newGame();
+    pressKey("KeyP");
+    assert.equal(t.game.phase, "paused");
+
+    t.game.uiManager.openSettings();
+    pressKey("KeyP");
+    assert.equal(t.game.phase, "paused", "P is ignored");
+
+    pressKey("Escape"); // closes the settings only
+    assert.ok(!t.game.uiManager.isSettingsOpen());
+    assert.equal(t.game.phase, "paused");
+
+    pressKey("Escape");
+    assert.equal(t.game.phase, "playing");
   });
 });
 

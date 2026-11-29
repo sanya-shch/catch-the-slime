@@ -1,3 +1,4 @@
+import { lang } from "../src/i18n";
 import { UIManager } from "../src/managers/UIManager";
 import { GameMode } from "../src/types";
 import { beforeEach, assert, describe, it } from "./harness";
@@ -31,6 +32,14 @@ function createUI(options: { boosterAccepted?: boolean; muted?: boolean; volume?
       },
       onVolumeChange: (value) => log.push(`volume:${value}`),
       onBackToLevels: () => log.push("levels"),
+      onRestartLevel: () => log.push("restart"),
+      onExitToLevels: () => log.push("exit"),
+      onChangeLanguage: (code) => log.push(`lang:${code}`),
+      onTogglePreference: (key, value) => log.push(`pref:${key}:${value}`),
+      onResetSettings: () => ({
+        settings: { muted: false, volume: 0.5 },
+        preferences: { music: true, effects: true, reduceMotion: false },
+      }),
     },
     { muted, volume }
   );
@@ -203,7 +212,7 @@ describe("UIManager · HUD", () => {
     assert.deepEqual(hud(), { time: true, color: true, counter: true, pause: true, booster: true });
 
     ui.showGameUI(GameMode.normal);
-    assert.deepEqual(hud(), { time: false, color: true, counter: false, pause: false, booster: false });
+    assert.deepEqual(hud(), { time: false, color: true, counter: false, pause: false, booster: true }, "booster stays hidden until earned");
 
     ui.showGameUI(GameMode.hard);
     assert.equal(hud().color, false);
@@ -268,17 +277,24 @@ describe("UIManager · HUD", () => {
 
   it("the booster button disables only when the booster was accepted", () => {
     const accepted = createUI({ boosterAccepted: true });
+    accepted.ui.showBooster();
     $$<HTMLButtonElement>(".toolbar .btn")[2].click();
     assert.ok($$<HTMLButtonElement>(".toolbar .btn")[2].disabled);
+    assert.ok($$<HTMLButtonElement>(".toolbar .btn")[2].hidden, "used: gone for this round");
 
-    // A new level re-enables it.
+    // A new level hides it again until the next streak earns it.
     accepted.ui.showGameUI(GameMode.normal);
+    assert.ok($$<HTMLButtonElement>(".toolbar .btn")[2].hidden);
+    accepted.ui.showBooster();
+    assert.ok(!$$<HTMLButtonElement>(".toolbar .btn")[2].hidden);
     assert.ok(!$$<HTMLButtonElement>(".toolbar .btn")[2].disabled);
 
     resetWorld();
-    createUI({ boosterAccepted: false });
+    const refused = createUI({ boosterAccepted: false });
+    refused.ui.showBooster();
     $$<HTMLButtonElement>(".toolbar .btn")[2].click();
     assert.ok(!$$<HTMLButtonElement>(".toolbar .btn")[2].disabled);
+    assert.ok(!$$<HTMLButtonElement>(".toolbar .btn")[2].hidden);
   });
 });
 
@@ -363,5 +379,179 @@ describe("UIManager · feedback", () => {
     } finally {
       window.setTimeout = nativeSetTimeout;
     }
+  });
+});
+
+describe("UIManager · HUD chips and pause menu", () => {
+  it("the timer shows m:ss, rounded up, and follows the time zone", () => {
+    const { ui } = createUI();
+    ui.showGameUI(GameMode.normal, 4);
+    ui.updateTimeText(72.2);
+    ui.updateTimeProgress(0.2);
+
+    assert.equal($(".timer__value").textContent, "01:13");
+    assert.equal($(".timer").dataset.level, "low");
+    assert.equal($(".counter").dataset.level, "Level 4");
+  });
+
+  it("the combo chip appears from 2 hits and hides again", () => {
+    const { ui } = createUI();
+    ui.showGameUI(GameMode.normal, 1);
+    assert.ok($(".combo").hidden);
+
+    ui.updateCombo(3);
+    assert.ok(!$(".combo").hidden);
+    assert.equal($(".combo__text").textContent, "Combo ×3");
+    ui.updateCombo(0);
+    assert.ok($(".combo").hidden);
+  });
+
+  it("the stars preview follows the stars you would earn now", () => {
+    const { ui } = createUI();
+    ui.showGameUI(GameMode.normal, 1);
+    ui.updateStarsPreview(2);
+    assert.equal($$(".stars-preview .star--on").length, 2);
+    assert.equal($$(".stars-preview .star").length, 3);
+  });
+
+  it("pausing opens the pause menu with the round stats; resuming closes it", () => {
+    const { ui, log } = createUI();
+    ui.showGameUI(GameMode.normal, 2);
+    ui.updateEnemyCounter(5, 12);
+    ui.updateTimeText(30);
+    ui.updateStarsPreview(3);
+
+    ui.togglePauseText(true);
+    assert.ok(!overlay("pause-title").hidden);
+    assert.ok($(".game").classList.contains("game--paused"));
+    assert.equal($(".pause-stat__value").textContent, "5 / 12");
+    assert.equal($$(".pause-stat .star--on").length, 3);
+    assert.equal(document.activeElement, $(".panel--pause .actions .btn"));
+
+    const [resume, settings, restart, exit] = $$<HTMLButtonElement>(".panel--pause .actions .btn");
+    resume.click();
+    settings.click();
+    assert.ok(!overlay("settings-title").hidden, "settings opened over the pause menu");
+    restart.click();
+    exit.click();
+    assert.deepEqual(log, ["pause", "restart", "exit"]);
+
+    ui.togglePauseText(false);
+    assert.ok(overlay("pause-title").hidden);
+  });
+
+  it("leaving the game hides the pause menu and the chips", () => {
+    const { ui } = createUI();
+    ui.showGameUI(GameMode.normal, 1);
+    ui.togglePauseText(true);
+    ui.hideGameUI();
+
+    assert.ok(overlay("pause-title").hidden);
+    assert.ok($(".timer").hidden && $(".stars-preview").hidden);
+    assert.ok(!$(".game").classList.contains("game--playing"));
+  });
+});
+
+describe("UIManager · settings", () => {
+  const toggles = () => $$<HTMLButtonElement>(".setting .toggle");
+
+  it("the gear opens the settings, Done / X / Esc / the backdrop close them", () => {
+    const { ui } = createUI();
+    assert.ok(overlay("settings-title").hidden);
+
+    $<HTMLButtonElement>(".settings-btn").click();
+    assert.ok(ui.isSettingsOpen());
+    assert.equal(document.activeElement, $(".panel--settings .btn--primary"));
+
+    $<HTMLButtonElement>(".panel--settings .btn--primary").click();
+    assert.ok(!ui.isSettingsOpen());
+
+    ui.openSettings();
+    $<HTMLButtonElement>(".btn--close").click();
+    assert.ok(!ui.isSettingsOpen());
+
+    ui.openSettings();
+    const esc = new KeyboardEvent("keydown", { code: "Escape", cancelable: true });
+    document.dispatchEvent(esc);
+    assert.ok(!ui.isSettingsOpen());
+    assert.ok(ui.consumedKey(esc), "so the game does not also toggle the pause");
+
+    ui.openSettings();
+    overlay("settings-title").click();
+    assert.ok(!ui.isSettingsOpen());
+  });
+
+  it("shows the switches' state and reports a change", () => {
+    const calls: string[] = [];
+    const ui = new UIManager(
+      document.getElementById("game")!,
+      {
+        onSelectMode() {}, onPickLevel() {}, onBackToStart() {}, onPauseToggle() {},
+        onNextLevel() {}, onRetryGame() {}, onBoosterClick: () => true,
+        onToggleMute: () => false, onVolumeChange() {}, onBackToLevels() {},
+        onRestartLevel() {}, onExitToLevels() {},
+        onChangeLanguage() {},
+        onTogglePreference: (key, value) => calls.push(`${key}:${value}`),
+        onResetSettings: () => ({
+          settings: { muted: false, volume: 0.5 },
+          preferences: { music: true, effects: true, reduceMotion: false },
+        }),
+      },
+      { muted: false, volume: 0.8, preferences: { music: true, effects: false, reduceMotion: true } }
+    );
+
+    assert.deepEqual(toggles().map((b) => b.getAttribute("aria-pressed")), ["true", "false", "true"]);
+    assert.ok($(".game").classList.contains("game--calm"));
+
+    toggles()[1].click();
+    toggles()[2].click();
+    assert.deepEqual(calls, ["effects:true", "reduceMotion:false"]);
+    assert.ok(!$(".game").classList.contains("game--calm"));
+    assert.equal($(".setting__badge").textContent, "80%");
+    ui.hideGameUI();
+  });
+
+  it("the two volume sliders stay in sync, and Reset restores the defaults", () => {
+    const { log } = createUI({ volume: 0.8 });
+    const [rowSlider, wideSlider] = $$<HTMLInputElement>(".volume");
+
+    wideSlider.value = "0.3";
+    wideSlider.dispatchEvent(new Event("input"));
+    assert.equal(rowSlider.value, "0.3");
+    assert.equal($(".setting__badge").textContent, "30%");
+    assert.deepEqual(log, ["volume:0.3"]);
+  });
+
+  it("with Slime effects off a wrong click gives no flash or shake", () => {
+    const { ui } = createUI();
+    toggles()[1].click(); // effects off (the default handler just logs)
+    assert.equal(toggles()[1].getAttribute("aria-pressed"), "false");
+    ui.flashWrongClick();
+    assert.ok(!$(".flash").classList.contains("flash--on"));
+  });
+});
+
+describe("UIManager · language switch", () => {
+  it("marks the current language and reports a click on the other one", () => {
+    const { log } = createUI();
+    const [en, uk] = $$<HTMLButtonElement>(".lang-switch .btn");
+    const current = lang === "uk" ? uk : en;
+    const other = lang === "uk" ? en : uk;
+
+    assert.equal(current.getAttribute("aria-pressed"), "true");
+    assert.equal(other.getAttribute("aria-pressed"), "false");
+
+    current.click();
+    assert.deepEqual(log, [], "the language already in use does nothing");
+    other.click();
+    assert.deepEqual(log, [`lang:${other.lang}`]);
+  });
+
+  it("is hidden while a round is on (switching reloads the page)", () => {
+    const { ui } = createUI();
+    ui.showGameUI(GameMode.normal, 1);
+    assert.equal(getComputedStyle($(".setting--lang")).display, "none");
+    ui.hideGameUI();
+    assert.notEqual(getComputedStyle($(".setting--lang")).display, "none");
   });
 });

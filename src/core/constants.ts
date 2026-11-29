@@ -1,4 +1,6 @@
 export const BOOSTER_TIME = 15;
+// The booster button appears once per round, when a streak reaches this length.
+export const BOOSTER_UNLOCK_COMBO = 4;
 export const WRONG_CLICK_PENALTY = 5;
 export const COLOR_CHANGE_INTERVAL = 3000;
 export const MAX_LEVEL = 5;
